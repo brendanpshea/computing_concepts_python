@@ -1,5 +1,7 @@
 # Computing Concepts with Python
 
+Brendan Shea
+
 Open-access course materials for an introductory computer-science class
 — twelve Jupyter notebooks, twelve short case studies, and a few small
 interactive tools. Used in **COMP 1150** at Rochester Community and
