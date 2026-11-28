@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="Brendan Shea, PhD">
-<meta name="dcterms.date" content="2026-08-21">
+<meta name="dcterms.date" content="2026-11-28">
 
 <title>Notebook 10: OS, Networks, Cloud &amp; the Web — The Case of the Vanishing Website – Computing Concepts with Python</title>
 <style>
@@ -79,7 +79,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-7f8f88aac4f3542376d5c11b86a4c14d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-de9c745101ea7fe6478d2d324050612a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-239bde3124289438291dc3edd76b87dd.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -206,7 +206,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">August 21, 2026</p>
+      <p class="date">November 28, 2026</p>
     </div>
   </div>
   
@@ -630,57 +630,26 @@ Date          : Mon, 20 Jul 2026 21:32:19 GMT</code></pre>
 def handler():
     return "the response"</code></pre>
 <p>Each <code>@app.route(...)</code> line declares: <em>when a request arrives for this path, run this function and send back whatever it returns.</em> A path-plus-function pair is called a <strong>route</strong>.</p>
-<section id="first-a-helper-to-run-your-servers" class="level3">
-<h3 class="anchored" data-anchor-id="first-a-helper-to-run-your-servers">First, a Helper to Run Your Servers</h3>
-<p>A live web server has one awkward habit: it <strong>runs forever</strong>, waiting for requests. If you start it the naive way, the cell freezes on a spinner and nothing else can happen — and re-running the cell tries to grab a port that’s already taken and crashes.</p>
-<p>So we’ll run every server in this notebook through one small helper, <code>run_web_app</code>, defined in the next cell. Run it <strong>once</strong> now; you won’t need to read it (it’s plumbing), but here’s what it does for you:</p>
-<ul>
-<li><strong>Runs the server in the background</strong>, so the cell returns immediately instead of freezing.</li>
-<li><strong>Is safe to re-run</strong> — it shuts down any previous server on the same port before starting, so you’ll never see “port already in use.”</li>
-<li><strong>Shows your site two ways</strong>: an <strong>inline preview</strong> right in the notebook (works for everyone, no login), <em>and</em> a pop-out link to a full browser tab.</li>
-</ul>
-<div id="cell-25" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-07-20T21:32:38.243786Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-07-20T21:32:38.242964Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-07-20T21:32:38.347517Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-07-20T21:32:38.345352Z&quot;}}" data-execution_count="1">
+<section id="first-a-helper-to-visit-your-site" class="level3">
+<h3 class="anchored" data-anchor-id="first-a-helper-to-visit-your-site">First, a Helper to Visit Your Site</h3>
+<p>A real web server <strong>runs forever</strong>, waiting for requests (that’s what <code>app.run()</code> does). In a notebook that’s awkward: the cell freezes on a spinner and nothing else can run. So we won’t start one at all.</p>
+<p>Instead, the next cell defines one small helper, <code>visit(app, path)</code>. It hands a <code>GET</code> request for <code>path</code> straight to your Flask app, the same request a browser would send, and shows you the response: the <strong>status code</strong> and the <strong>page</strong>. Run it <strong>once</strong> now. Nothing here waits, so no cell can freeze, and you can re-run any cell as often as you like.</p>
+<p><em>(The one thing we skip is the network trip. On a real server, the request would cross DNS, packets, and TCP before reaching your function. Everything after that is identical.)</em></p>
+<div id="cell-25" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-07-20T21:32:38.243786Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-07-20T21:32:38.242964Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-07-20T21:32:38.347517Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-07-20T21:32:38.345352Z&quot;}}">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="co"># ── Run this once. It's plumbing — you don't need to read it. ──</span></span>
-<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> socket, threading, time</span>
-<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> werkzeug.serving <span class="im">import</span> make_server</span>
-<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> IPython.display <span class="im">import</span> display, HTML</span>
-<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>_SERVERS <span class="op">=</span> {}   <span class="co"># remembers running servers so re-running a cell won't crash</span></span>
-<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> run_web_app(app, port<span class="op">=</span><span class="dv">5000</span>, height<span class="op">=</span><span class="dv">450</span>):</span>
-<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Run a Flask app in the background; show it inline + as a pop-out link.</span></span>
-<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a><span class="co">    Safe to re-run: shuts down any previous server on this port first."""</span></span>
-<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 1. Shut down a server already on this port (e.g. from a previous run).</span></span>
-<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> port <span class="kw">in</span> _SERVERS:</span>
-<span id="cb19-13"><a href="#cb19-13" aria-hidden="true" tabindex="-1"></a>        _SERVERS[port].shutdown()</span>
-<span id="cb19-14"><a href="#cb19-14" aria-hidden="true" tabindex="-1"></a>        <span class="kw">del</span> _SERVERS[port]</span>
-<span id="cb19-15"><a href="#cb19-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-16"><a href="#cb19-16" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 2. Start Flask in a BACKGROUND thread so this cell doesn't freeze.</span></span>
-<span id="cb19-17"><a href="#cb19-17" aria-hidden="true" tabindex="-1"></a>    server <span class="op">=</span> make_server(<span class="st">"0.0.0.0"</span>, port, app)</span>
-<span id="cb19-18"><a href="#cb19-18" aria-hidden="true" tabindex="-1"></a>    _SERVERS[port] <span class="op">=</span> server</span>
-<span id="cb19-19"><a href="#cb19-19" aria-hidden="true" tabindex="-1"></a>    threading.Thread(target<span class="op">=</span>server.serve_forever, daemon<span class="op">=</span><span class="va">True</span>).start()</span>
-<span id="cb19-20"><a href="#cb19-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-21"><a href="#cb19-21" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 3. Wait until the server is really accepting connections — no guessing.</span></span>
-<span id="cb19-22"><a href="#cb19-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">50</span>):</span>
-<span id="cb19-23"><a href="#cb19-23" aria-hidden="true" tabindex="-1"></a>        <span class="cf">with</span> socket.socket() <span class="im">as</span> probe:</span>
-<span id="cb19-24"><a href="#cb19-24" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> probe.connect_ex((<span class="st">"127.0.0.1"</span>, port)) <span class="op">==</span> <span class="dv">0</span>:</span>
-<span id="cb19-25"><a href="#cb19-25" aria-hidden="true" tabindex="-1"></a>                <span class="cf">break</span></span>
-<span id="cb19-26"><a href="#cb19-26" aria-hidden="true" tabindex="-1"></a>        time.sleep(<span class="fl">0.1</span>)</span>
-<span id="cb19-27"><a href="#cb19-27" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-28"><a href="#cb19-28" aria-hidden="true" tabindex="-1"></a>    <span class="co"># 4. Show it. Inline preview first (works for everyone); pop-out link second.</span></span>
-<span id="cb19-29"><a href="#cb19-29" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
-<span id="cb19-30"><a href="#cb19-30" aria-hidden="true" tabindex="-1"></a>        <span class="im">from</span> google.colab.output <span class="im">import</span> serve_kernel_port_as_iframe, serve_kernel_port_as_window</span>
-<span id="cb19-31"><a href="#cb19-31" aria-hidden="true" tabindex="-1"></a>        display(HTML(<span class="ss">f"&lt;b&gt;✅ Your site is live on port </span><span class="sc">{</span>port<span class="sc">}</span><span class="ss">.&lt;/b&gt; "</span></span>
-<span id="cb19-32"><a href="#cb19-32" aria-hidden="true" tabindex="-1"></a>                     <span class="ss">f"Preview is below; the pop-out tab needs a Google login."</span>))</span>
-<span id="cb19-33"><a href="#cb19-33" aria-hidden="true" tabindex="-1"></a>        serve_kernel_port_as_iframe(port, height<span class="op">=</span><span class="bu">str</span>(height))</span>
-<span id="cb19-34"><a href="#cb19-34" aria-hidden="true" tabindex="-1"></a>        serve_kernel_port_as_window(port)</span>
-<span id="cb19-35"><a href="#cb19-35" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">ImportError</span>:  <span class="co"># not in Colab (e.g. local Jupyter)</span></span>
-<span id="cb19-36"><a href="#cb19-36" aria-hidden="true" tabindex="-1"></a>        display(HTML(<span class="ss">f'&lt;b&gt;Live on port </span><span class="sc">{</span>port<span class="sc">}</span><span class="ss">:&lt;/b&gt; '</span></span>
-<span id="cb19-37"><a href="#cb19-37" aria-hidden="true" tabindex="-1"></a>                     <span class="ss">f'&lt;a href="http://127.0.0.1:</span><span class="sc">{</span>port<span class="sc">}</span><span class="ss">" target="_blank"&gt;open your site »&lt;/a&gt;'</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> flask <span class="im">import</span> Flask</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> IPython.display <span class="im">import</span> display, HTML</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> visit(app, path<span class="op">=</span><span class="st">"/"</span>):</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Send a GET request for `path` to a Flask app and show the response."""</span></span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    response <span class="op">=</span> app.test_client().get(path)</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>    display(HTML(<span class="ss">f"&lt;b&gt;GET </span><span class="sc">{</span>path<span class="sc">}</span><span class="ss"> → status </span><span class="sc">{</span>response<span class="sc">.</span>status<span class="sc">}</span><span class="ss">&lt;/b&gt;"</span></span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>                 <span class="ss">f"&lt;div style='border:1px solid #999; padding:8px'&gt;"</span></span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a>                 <span class="ss">f"</span><span class="sc">{</span>response<span class="sc">.</span>get_data(as_text<span class="op">=</span><span class="va">True</span>)<span class="sc">}</span><span class="ss">&lt;/div&gt;"</span>))</span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a><span class="co"># AI-written code often ends with app.run(), which would freeze the notebook.</span></span>
+<span id="cb19-13"><a href="#cb19-13" aria-hidden="true" tabindex="-1"></a>Flask.run <span class="op">=</span> <span class="kw">lambda</span> <span class="va">self</span>, <span class="op">*</span>args, <span class="op">**</span>kwargs: <span class="bu">print</span>(<span class="st">"Skipping app.run(): use visit(app, </span><span class="ch">\"</span><span class="st">/</span><span class="ch">\"</span><span class="st">) instead."</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<blockquote class="blockquote">
-<p><strong>Why two views?</strong> The pop-out tab uses a Colab feature tied to <em>your</em> Google login, so it only opens for people signed into a Google account in Chrome. The <strong>inline preview</strong> has no such requirement — it renders your site right inside the notebook, for everyone. We lead with the inline one.</p>
-</blockquote>
 </section>
 <section id="a-little-html-tags-that-wrap-text" class="level3">
 <h3 class="anchored" data-anchor-id="a-little-html-tags-that-wrap-text">A Little HTML: Tags That Wrap Text</h3>
@@ -734,92 +703,36 @@ def handler():
 </tr>
 </tbody>
 </table>
-<p>That last one — the <strong>link</strong> — is how a visitor travels between your routes, which is exactly what the <code>NAV</code> bar below is built from. A page, then, is just a string with a few tags in it. You already know how to build strings.</p>
+<p>That last one — the <strong>link</strong> — is how a visitor travels between pages on a real site. A page, then, is just a string with a few tags in it. You already know how to build strings.</p>
 </section>
 <section id="mrs.-hudson-opens-the-doors" class="level3">
 <h3 class="anchored" data-anchor-id="mrs.-hudson-opens-the-doors">Mrs.&nbsp;Hudson Opens the Doors</h3>
 <p>Naturally, our server will be hosted by a landlady. <strong>Mrs.&nbsp;Hudson</strong> — of Hudson Hosting — presents the next cell: a complete, working web server in about a dozen lines.</p>
-<p>Notice two things in it. First, every page returns the same <code>NAV</code> bar of links — so once your site is live, you can <strong>click between routes</strong> and watch the request/response cycle happen. Second, the last line hands the app to <code>run_web_app</code> instead of blocking forever: no spinner, no stop button, and you can re-run it as often as you like.</p>
-<div id="cell-27" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-07-20T21:32:38.353456Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-07-20T21:32:38.352526Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-07-20T21:32:38.580257Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-07-20T21:32:38.578047Z&quot;}}" data-outputid="12a35802-4aa0-4bc2-be6a-a3ad4bca5d47" data-execution_count="8">
+<p>Notice the last two lines: they don’t start a server that waits forever. They <strong>visit</strong> two routes, and each one runs its function and shows you the page it returned.</p>
+<div id="cell-27" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-07-20T21:32:38.353456Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-07-20T21:32:38.352526Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-07-20T21:32:38.580257Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-07-20T21:32:38.578047Z&quot;}}" data-outputid="12a35802-4aa0-4bc2-be6a-a3ad4bca5d47">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> flask <span class="im">import</span> Flask</span>
 <span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>app <span class="op">=</span> Flask(<span class="va">__name__</span>)</span>
 <span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a><span class="co"># A shared navigation bar, so every page links to the others.</span></span>
-<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>NAV <span class="op">=</span> (<span class="st">'&lt;nav&gt;&lt;a href="/"&gt;Home&lt;/a&gt; | '</span></span>
-<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>       <span class="st">'&lt;a href="/status"&gt;Status&lt;/a&gt;&lt;/nav&gt;&lt;hr&gt;'</span>)</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a><span class="at">@app.route</span>(<span class="st">"/"</span>)</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> home():</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="st">"&lt;h1&gt;221B Web Services&lt;/h1&gt;&lt;p&gt;Mrs. Hudson welcomes you.&lt;/p&gt;"</span></span>
 <span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a><span class="at">@app.route</span>(<span class="st">"/"</span>)</span>
-<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> home():</span>
-<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> NAV <span class="op">+</span> <span class="st">"&lt;h1&gt;221B Web Services&lt;/h1&gt;&lt;p&gt;Mrs. Hudson welcomes you.&lt;/p&gt;"</span></span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a><span class="at">@app.route</span>(<span class="st">"/status"</span>)</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> status():</span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="st">"&lt;h1&gt;Status&lt;/h1&gt;&lt;p&gt;We are &lt;b&gt;open&lt;/b&gt;. Cases solved: &lt;b&gt;47&lt;/b&gt;.&lt;/p&gt;"</span></span>
 <span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-13"><a href="#cb21-13" aria-hidden="true" tabindex="-1"></a><span class="at">@app.route</span>(<span class="st">"/status"</span>)</span>
-<span id="cb21-14"><a href="#cb21-14" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> status():</span>
-<span id="cb21-15"><a href="#cb21-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> NAV <span class="op">+</span> <span class="st">"&lt;h1&gt;Status&lt;/h1&gt;&lt;p&gt;We are &lt;b&gt;open&lt;/b&gt;. Cases solved: &lt;b&gt;47&lt;/b&gt;.&lt;/p&gt;"</span></span>
-<span id="cb21-16"><a href="#cb21-16" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-17"><a href="#cb21-17" aria-hidden="true" tabindex="-1"></a>run_web_app(app, port<span class="op">=</span><span class="dv">5000</span>)   <span class="co"># non-blocking, re-runnable, shows inline</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb21-13"><a href="#cb21-13" aria-hidden="true" tabindex="-1"></a>visit(app, <span class="st">"/"</span>)</span>
+<span id="cb21-14"><a href="#cb21-14" aria-hidden="true" tabindex="-1"></a>visit(app, <span class="st">"/status"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
-<b>✅ Your site is live on port 5000.</b> Preview is below; the pop-out tab needs a Google login.
+<b>GET / → status 200 OK</b><div style="border:1px solid #999; padding:8px"><h1>221B Web Services</h1><p>Mrs. Hudson welcomes you.</p></div>
 </div>
 <div class="cell-output cell-output-display">
-<script type="application/javascript">
-(async (port, path, width, height, cache, element) => {
-    if (!google.colab.kernel.accessAllowed && !cache) {
-      return;
-    }
-    element.appendChild(document.createTextNode(''));
-    const url = await google.colab.kernel.proxyPort(port, {cache});
-    const iframe = document.createElement('iframe');
-    iframe.src = new URL(path, url).toString();
-    iframe.height = height;
-    iframe.width = width;
-    iframe.style.border = 0;
-    iframe.allow = [
-        'accelerometer',
-        'autoplay',
-        'camera',
-        'clipboard-read',
-        'clipboard-write',
-        'gyroscope',
-        'magnetometer',
-        'microphone',
-        'serial',
-        'usb',
-        'xr-spatial-tracking',
-    ].join('; ');
-    element.appendChild(iframe);
-  })(5000, "/", "100%", "450", false, window.element)
-</script>
-</div>
-<div class="cell-output cell-output-stdout">
-<div class="ansi-escaped-output">
-<pre><span class="ansi-red-fg">Warning: This function may stop working due to changes in browser security.
-
-Try `serve_kernel_port_as_iframe` instead. </span>
-</pre>
+<b>GET /status → status 200 OK</b><div style="border:1px solid #999; padding:8px"><h1>Status</h1><p>We are <b>open</b>. Cases solved: <b>47</b>.</p></div>
 </div>
 </div>
-<div class="cell-output cell-output-display">
-<script type="application/javascript">
-(async (port, path, text, element) => {
-    if (!google.colab.kernel.accessAllowed) {
-      return;
-    }
-    element.appendChild(document.createTextNode(''));
-    const url = await google.colab.kernel.proxyPort(port);
-    const anchor = document.createElement('a');
-    anchor.href = new URL(path, url).toString();
-    anchor.target = '_blank';
-    anchor.setAttribute('data-href', url + path);
-    anchor.textContent = text;
-    element.appendChild(anchor);
-  })(5000, "/", "https://localhost:5000/", window.element)
-</script>
-</div>
-</div>
-<p>Use the preview above — or the pop-out tab — and you are <em>visiting your own website</em>, served by a process you started on a rented Linux machine in a data center. Click <strong>Status</strong> in the nav bar (or add <code>/status</code> to the address) and Flask runs the <code>status()</code> function and sends back the page it builds. Look closely at each route: it just returns a <strong>string with a few HTML tags in it</strong> — the heading, paragraph, and bold text you met a moment ago.</p>
-<p>Trace one full visit against the suspect map: browser → (address lookup) → packets → <strong>your process</strong> → its return value → packets → rendered page. The <strong>request/response cycle</strong>, end to end — and this time you own the last box.</p>
-<p><em>(Want a link that works on your phone, off Colab? A tool called <code>pyngrok</code> can tunnel your server to a public URL — it needs a free ngrok account and token, so we leave it as an optional side quest.)</em></p>
+<p>Two requests, two responses. For each one, Flask matched the path to a route, ran that function, and sent back the string it returned, with status <code>200 OK</code>. Look closely at each route: it just returns a <strong>string with a few HTML tags in it</strong> — the heading, paragraph, and bold text you met a moment ago.</p>
+<p>Trace one full visit against the suspect map: request → <strong>your function</strong> → its return value → response → rendered page. That’s the <strong>request/response cycle</strong>, and this time you own the box that does the work.</p>
 </section>
 <section id="routes-that-listen-url-parameters" class="level3">
 <h3 class="anchored" data-anchor-id="routes-that-listen-url-parameters">Routes That Listen: URL Parameters</h3>
@@ -830,7 +743,7 @@ def one_tip(tip_id):
     ...</code></pre>
 <p>The angle brackets declare a <strong>URL parameter</strong>: whatever number appears in that spot of the address becomes the argument <code>tip_id</code>, handed straight to your function. Visit <code>/tip/2</code>, and <code>tip_id</code> is <code>2</code>.</p>
 <p>The next cell upgrades the server: a list of case tips, and a route that serves any <em>one</em> of them by number — politely refusing numbers that don’t exist.</p>
-<div id="cell-29" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-07-20T21:32:38.585280Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-07-20T21:32:38.584526Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-07-20T21:32:39.091021Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-07-20T21:32:39.088980Z&quot;}}" data-outputid="76b46acb-f259-4693-e140-95fc38a33b32" data-execution_count="12">
+<div id="cell-29" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-07-20T21:32:38.585280Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-07-20T21:32:38.584526Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-07-20T21:32:39.091021Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-07-20T21:32:39.088980Z&quot;}}" data-outputid="76b46acb-f259-4693-e140-95fc38a33b32">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> flask <span class="im">import</span> Flask</span>
 <span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>app <span class="op">=</span> Flask(<span class="va">__name__</span>)</span>
@@ -841,86 +754,31 @@ def one_tip(tip_id):
 <span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>    {<span class="st">"id"</span>: <span class="dv">3</span>, <span class="st">"from"</span>: <span class="st">"a concerned neighbor"</span>, <span class="st">"tip"</span>: <span class="st">"The process died at 3 AM."</span>},</span>
 <span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>]</span>
 <span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Nav bar with a link to each tip, so you can click through them.</span></span>
-<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a>links <span class="op">=</span> <span class="st">" | "</span>.join(<span class="ss">f'&lt;a href="/tip/</span><span class="sc">{</span>t[<span class="st">"id"</span>]<span class="sc">}</span><span class="ss">"&gt;Tip #</span><span class="sc">{</span>t[<span class="st">"id"</span>]<span class="sc">}</span><span class="ss">&lt;/a&gt;'</span> <span class="cf">for</span> t <span class="kw">in</span> tips)</span>
-<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a>NAV <span class="op">=</span> <span class="ss">f"&lt;nav&gt;</span><span class="sc">{</span>links<span class="sc">}</span><span class="ss">&lt;/nav&gt;&lt;hr&gt;"</span></span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a><span class="at">@app.route</span>(<span class="st">"/"</span>)</span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> home():</span>
+<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="st">"&lt;h1&gt;The Tip Line&lt;/h1&gt;&lt;p&gt;Ask for a tip by number, like /tip/2.&lt;/p&gt;"</span></span>
 <span id="cb23-14"><a href="#cb23-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb23-15"><a href="#cb23-15" aria-hidden="true" tabindex="-1"></a><span class="at">@app.route</span>(<span class="st">"/"</span>)</span>
-<span id="cb23-16"><a href="#cb23-16" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> home():</span>
-<span id="cb23-17"><a href="#cb23-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> NAV <span class="op">+</span> <span class="st">"&lt;h1&gt;The Tip Line&lt;/h1&gt;&lt;p&gt;Pick a tip above.&lt;/p&gt;"</span></span>
-<span id="cb23-18"><a href="#cb23-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb23-19"><a href="#cb23-19" aria-hidden="true" tabindex="-1"></a><span class="at">@app.route</span>(<span class="st">"/tip/&lt;int:tip_id&gt;"</span>)</span>
-<span id="cb23-20"><a href="#cb23-20" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> one_tip(tip_id):</span>
-<span id="cb23-21"><a href="#cb23-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> tip <span class="kw">in</span> tips:</span>
-<span id="cb23-22"><a href="#cb23-22" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> tip[<span class="st">"id"</span>] <span class="op">==</span> tip_id:</span>
-<span id="cb23-23"><a href="#cb23-23" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> NAV <span class="op">+</span> <span class="ss">f"&lt;h1&gt;Tip #</span><span class="sc">{</span>tip[<span class="st">'id'</span>]<span class="sc">}</span><span class="ss">&lt;/h1&gt;&lt;p&gt;From &lt;b&gt;</span><span class="sc">{</span>tip[<span class="st">'from'</span>]<span class="sc">}</span><span class="ss">&lt;/b&gt;:&lt;/p&gt;&lt;p&gt;</span><span class="sc">{</span>tip[<span class="st">'tip'</span>]<span class="sc">}</span><span class="ss">&lt;/p&gt;"</span></span>
-<span id="cb23-24"><a href="#cb23-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> NAV <span class="op">+</span> <span class="ss">f"&lt;h1&gt;No such tip&lt;/h1&gt;&lt;p&gt;There is no tip #</span><span class="sc">{</span>tip_id<span class="sc">}</span><span class="ss"> on file.&lt;/p&gt;"</span>, <span class="dv">404</span></span>
-<span id="cb23-25"><a href="#cb23-25" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb23-26"><a href="#cb23-26" aria-hidden="true" tabindex="-1"></a><span class="at">@app.route</span>(<span class="st">"/tips"</span>)</span>
-<span id="cb23-27"><a href="#cb23-27" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> tips_page():</span>
-<span id="cb23-28"><a href="#cb23-28" aria-hidden="true" tabindex="-1"></a>    rows <span class="op">=</span> <span class="st">""</span></span>
-<span id="cb23-29"><a href="#cb23-29" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> tip <span class="kw">in</span> tips:</span>
-<span id="cb23-30"><a href="#cb23-30" aria-hidden="true" tabindex="-1"></a>        rows <span class="op">+=</span> <span class="ss">f"&lt;li&gt;&lt;b&gt;Tip #</span><span class="sc">{</span>tip[<span class="st">'id'</span>]<span class="sc">}</span><span class="ss">&lt;/b&gt; from </span><span class="sc">{</span>tip[<span class="st">'from'</span>]<span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>tip[<span class="st">'tip'</span>]<span class="sc">}</span><span class="ss">&lt;/li&gt;"</span></span>
-<span id="cb23-31"><a href="#cb23-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> NAV <span class="op">+</span> <span class="ss">f"&lt;h1&gt;The Tip Ledger&lt;/h1&gt;&lt;ul&gt;</span><span class="sc">{</span>rows<span class="sc">}</span><span class="ss">&lt;/ul&gt;"</span></span>
-<span id="cb23-32"><a href="#cb23-32" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb23-33"><a href="#cb23-33" aria-hidden="true" tabindex="-1"></a>run_web_app(app, port<span class="op">=</span><span class="dv">5000</span>)   <span class="co"># reuses port 5000 — the helper frees it first</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb23-15"><a href="#cb23-15" aria-hidden="true" tabindex="-1"></a><span class="at">@app.route</span>(<span class="st">"/tip/&lt;int:tip_id&gt;"</span>)</span>
+<span id="cb23-16"><a href="#cb23-16" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> one_tip(tip_id):</span>
+<span id="cb23-17"><a href="#cb23-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> tip <span class="kw">in</span> tips:</span>
+<span id="cb23-18"><a href="#cb23-18" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> tip[<span class="st">"id"</span>] <span class="op">==</span> tip_id:</span>
+<span id="cb23-19"><a href="#cb23-19" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> <span class="ss">f"&lt;h1&gt;Tip #</span><span class="sc">{</span>tip[<span class="st">'id'</span>]<span class="sc">}</span><span class="ss">&lt;/h1&gt;&lt;p&gt;From &lt;b&gt;</span><span class="sc">{</span>tip[<span class="st">'from'</span>]<span class="sc">}</span><span class="ss">&lt;/b&gt;:&lt;/p&gt;&lt;p&gt;</span><span class="sc">{</span>tip[<span class="st">'tip'</span>]<span class="sc">}</span><span class="ss">&lt;/p&gt;"</span></span>
+<span id="cb23-20"><a href="#cb23-20" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="ss">f"&lt;h1&gt;No such tip&lt;/h1&gt;&lt;p&gt;There is no tip #</span><span class="sc">{</span>tip_id<span class="sc">}</span><span class="ss"> on file.&lt;/p&gt;"</span>, <span class="dv">404</span></span>
+<span id="cb23-21"><a href="#cb23-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-22"><a href="#cb23-22" aria-hidden="true" tabindex="-1"></a><span class="at">@app.route</span>(<span class="st">"/tips"</span>)</span>
+<span id="cb23-23"><a href="#cb23-23" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> tips_page():</span>
+<span id="cb23-24"><a href="#cb23-24" aria-hidden="true" tabindex="-1"></a>    rows <span class="op">=</span> <span class="st">""</span></span>
+<span id="cb23-25"><a href="#cb23-25" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> tip <span class="kw">in</span> tips:</span>
+<span id="cb23-26"><a href="#cb23-26" aria-hidden="true" tabindex="-1"></a>        rows <span class="op">+=</span> <span class="ss">f"&lt;li&gt;&lt;b&gt;Tip #</span><span class="sc">{</span>tip[<span class="st">'id'</span>]<span class="sc">}</span><span class="ss">&lt;/b&gt; from </span><span class="sc">{</span>tip[<span class="st">'from'</span>]<span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>tip[<span class="st">'tip'</span>]<span class="sc">}</span><span class="ss">&lt;/li&gt;"</span></span>
+<span id="cb23-27"><a href="#cb23-27" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="ss">f"&lt;h1&gt;The Tip Ledger&lt;/h1&gt;&lt;ul&gt;</span><span class="sc">{</span>rows<span class="sc">}</span><span class="ss">&lt;/ul&gt;"</span></span>
+<span id="cb23-28"><a href="#cb23-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-29"><a href="#cb23-29" aria-hidden="true" tabindex="-1"></a>visit(app, <span class="st">"/tip/2"</span>)</span>
+<span id="cb23-30"><a href="#cb23-30" aria-hidden="true" tabindex="-1"></a>visit(app, <span class="st">"/tip/99"</span>)   <span class="co"># no such tip</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
-<b>✅ Your site is live on port 5000.</b> Preview is below; the pop-out tab needs a Google login.
+<b>GET /tip/2 → status 200 OK</b><div style="border:1px solid #999; padding:8px"><h1>Tip #2</h1><p>From <b>Wiggins</b>:</p><p>Check the server logs from Tuesday.</p></div>
 </div>
 <div class="cell-output cell-output-display">
-<script type="application/javascript">
-(async (port, path, width, height, cache, element) => {
-    if (!google.colab.kernel.accessAllowed && !cache) {
-      return;
-    }
-    element.appendChild(document.createTextNode(''));
-    const url = await google.colab.kernel.proxyPort(port, {cache});
-    const iframe = document.createElement('iframe');
-    iframe.src = new URL(path, url).toString();
-    iframe.height = height;
-    iframe.width = width;
-    iframe.style.border = 0;
-    iframe.allow = [
-        'accelerometer',
-        'autoplay',
-        'camera',
-        'clipboard-read',
-        'clipboard-write',
-        'gyroscope',
-        'magnetometer',
-        'microphone',
-        'serial',
-        'usb',
-        'xr-spatial-tracking',
-    ].join('; ');
-    element.appendChild(iframe);
-  })(5000, "/", "100%", "450", false, window.element)
-</script>
-</div>
-<div class="cell-output cell-output-stdout">
-<div class="ansi-escaped-output">
-<pre><span class="ansi-red-fg">Warning: This function may stop working due to changes in browser security.
-
-Try `serve_kernel_port_as_iframe` instead. </span>
-</pre>
-</div>
-</div>
-<div class="cell-output cell-output-display">
-<script type="application/javascript">
-(async (port, path, text, element) => {
-    if (!google.colab.kernel.accessAllowed) {
-      return;
-    }
-    element.appendChild(document.createTextNode(''));
-    const url = await google.colab.kernel.proxyPort(port);
-    const anchor = document.createElement('a');
-    anchor.href = new URL(path, url).toString();
-    anchor.target = '_blank';
-    anchor.setAttribute('data-href', url + path);
-    anchor.textContent = text;
-    element.appendChild(anchor);
-  })(5000, "/", "https://localhost:5000/", window.element)
-</script>
+<b>GET /tip/99 → status 404 NOT FOUND</b><div style="border:1px solid #999; padding:8px"><h1>No such tip</h1><p>There is no tip #99 on file.</p></div>
 </div>
 </div>
 </section>
@@ -930,7 +788,7 @@ Try `serve_kernel_port_as_iframe` instead. </span>
 <li><code>tips</code> is a list of dictionaries — the same shape as the JSON you pulled from APIs in section 3. Data in a program and data on a page are the same facts, dressed differently.</li>
 <li><code>&lt;int:tip_id&gt;</code> captures the number from the address and passes it to the function as a real Python <code>int</code>.</li>
 <li>The loop searches for a matching tip, then drops its fields into an f-string of HTML tags — a page <strong>built on the spot</strong> from data.</li>
-<li>The last line is the polite refusal: <code>return page, 404</code> sets the <strong>status code</strong> yourself. Visit <code>/tip/99</code> and you get a clean “no such tip” page <em>and</em> a 404 — “no such person at this address,” said properly. Your server now <em>fails informatively</em>, exactly like the well-behaved APIs you questioned earlier.</li>
+<li>The last line is the polite refusal: <code>return page, 404</code> sets the <strong>status code</strong> yourself. <code>/tip/99</code> got a clean “no such tip” page <em>and</em> a 404 — “no such person at this address,” said properly. Your server now <em>fails informatively</em>, exactly like the well-behaved APIs you questioned earlier.</li>
 </ul>
 </section>
 <section id="pages-that-are-computed-not-stored" class="level3">
@@ -938,16 +796,15 @@ Try `serve_kernel_port_as_iframe` instead. </span>
 <p>One more secret of the web, hiding in plain sight: most web pages don’t exist until you ask for them.</p>
 <p>There is no file anywhere containing your social-media feed or your bank statement page. When your request arrives, a function <em>builds</em> that HTML on the spot — from data — and returns it. A page is just a string a server computed. You already know how to compute strings.</p>
 <p>The next cell adds one more route — a <code>/tips</code> page that lists <em>all</em> the tips at once, by looping over the data and gluing together one <code>&lt;li&gt;</code> list item per tip.</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="co"># You need to copy this to the previous code cell</span></span>
-<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Also, add it to the navbar</span></span>
-<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a><span class="at">@app.route</span>(<span class="st">"/tips"</span>)</span>
-<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> tips_page():</span>
-<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    rows <span class="op">=</span> <span class="st">""</span></span>
-<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> tip <span class="kw">in</span> tips:</span>
-<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>        rows <span class="op">+=</span> <span class="ss">f"&lt;li&gt;&lt;b&gt;Tip #</span><span class="sc">{</span>tip[<span class="st">'id'</span>]<span class="sc">}</span><span class="ss">&lt;/b&gt; from </span><span class="sc">{</span>tip[<span class="st">'from'</span>]<span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>tip[<span class="st">'tip'</span>]<span class="sc">}</span><span class="ss">&lt;/li&gt;"</span></span>
-<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> NAV <span class="op">+</span> <span class="ss">f"&lt;h1&gt;The Tip Ledger&lt;/h1&gt;&lt;ul&gt;</span><span class="sc">{</span>rows<span class="sc">}</span><span class="ss">&lt;/ul&gt;"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>Add this route to the server cell above, re-run, and visit <code>/tips</code>: <code>/tip/2</code> shows <em>one</em> tip, <code>/tips</code> shows <em>all</em> of them — and neither page exists until you ask. Both are computed from the same list the moment the request arrives.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb24"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Copy this into the previous code cell, then add: visit(app, "/tips")</span></span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="at">@app.route</span>(<span class="st">"/tips"</span>)</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> tips_page():</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>    rows <span class="op">=</span> <span class="st">""</span></span>
+<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> tip <span class="kw">in</span> tips:</span>
+<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>        rows <span class="op">+=</span> <span class="ss">f"&lt;li&gt;&lt;b&gt;Tip #</span><span class="sc">{</span>tip[<span class="st">'id'</span>]<span class="sc">}</span><span class="ss">&lt;/b&gt; from </span><span class="sc">{</span>tip[<span class="st">'from'</span>]<span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>tip[<span class="st">'tip'</span>]<span class="sc">}</span><span class="ss">&lt;/li&gt;"</span></span>
+<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="ss">f"&lt;h1&gt;The Tip Ledger&lt;/h1&gt;&lt;ul&gt;</span><span class="sc">{</span>rows<span class="sc">}</span><span class="ss">&lt;/ul&gt;"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Add this route to the server cell above, add <code>visit(app, "/tips")</code> at the bottom, and re-run: <code>/tip/2</code> shows <em>one</em> tip, <code>/tips</code> shows <em>all</em> of them — and neither page exists until you ask. Both are computed from the same list the moment the request arrives.</p>
 <p>Real Flask apps keep the HTML in separate files called <strong>templates</strong>, with slots where the data drops in — same idea, tidier housekeeping. You’ll see templates again; the concept is the part that matters: <em>on the modern web, pages are the output of functions.</em></p>
 <p>One suspect remains in Irene’s case. Time to close it.</p>
 </section>
@@ -961,9 +818,9 @@ Try `serve_kernel_port_as_iframe` instead. </span>
 <section id="your-turn-your-own-route" class="level3">
 <h3 class="anchored" data-anchor-id="your-turn-your-own-route">✏️ Your Turn — Your Own Route</h3>
 <p>Reopen Mrs.&nbsp;Hudson’s server cell and add a <strong>third route</strong> at the path <code>/about</code> that returns a short HTML paragraph about <em>you</em> (or your favorite detective).</p>
-<p>Re-run the cell, visit <code>/about</code>, and confirm your page is live. Then, for one bonus mark of Sherlock’s respect: visit a path you <em>didn’t</em> define and note what Flask returns.</p>
+<p>Add <code>visit(app, "/about")</code>, re-run the cell, and confirm your page appears. Then, for one bonus mark of Sherlock’s respect: visit a path you <em>didn’t</em> define and note what status code Flask returns.</p>
 <div id="cell-33" class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="co"># </span><span class="al">TODO</span><span class="co">: copy the server from above, add an /about route, re-run, visit it.</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="co"># </span><span class="al">TODO</span><span class="co">: copy the server from above, add an /about route, add visit(app, "/about"), re-run.</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
 </section>
@@ -989,9 +846,9 @@ Try `serve_kernel_port_as_iframe` instead. </span>
 <h3 class="anchored" data-anchor-id="step-1-build-it-prompt-1">Step 1 — Build It <em>(prompt #1)</em></h3>
 <p>Turn your design into a prompt. A skeleton to fill in:</p>
 <blockquote class="blockquote">
-<p>I’m learning Flask in Google Colab. Write a complete Flask app with these three routes: <strong>[paste your design]</strong>. Store the data as a Python list of dictionaries defined at the top. Give every HTML page a shared <code>NAV</code> bar linking to the other routes. Do <strong>not</strong> call <code>app.run(...)</code>. A helper named <code>run_web_app(app, port=5000)</code> is already defined — end the code with that line instead. One code block, no explanations.</p>
+<p>I’m learning Flask in Google Colab. Write a complete Flask app with these three routes: <strong>[paste your design]</strong>. Store the data as a Python list of dictionaries defined at the top. Do <strong>not</strong> call <code>app.run(...)</code>. Instead, end the code with one line per route like <code>visit(app, "/tips")</code> — a helper named <code>visit(app, path)</code> is already defined. One code block, no explanations.</p>
 </blockquote>
-<p>Paste the result below, run it, and <strong>visit every route</strong> in the opened tab. Don’t move on until all three answer.</p>
+<p>Paste the result below, run it, and make sure there’s a <code>visit(...)</code> line for every route. Don’t move on until all three answer.</p>
 <div id="cell-35" class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb26"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="co"># ✏️ Paste your AI-built Flask app here, run it, and visit every route.</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
@@ -999,7 +856,7 @@ Try `serve_kernel_port_as_iframe` instead. </span>
 <section id="step-2-question-your-own-witness-prompt-2" class="level3">
 <h3 class="anchored" data-anchor-id="step-2-question-your-own-witness-prompt-2">Step 2 — Question Your Own Witness <em>(prompt #2)</em></h3>
 <p>In section 3 you interrogated other people’s servers with <code>requests</code>. Now interrogate <strong>your own</strong> — the two halves of this notebook shaking hands.</p>
-<p>While your server cell is running, test like a detective — click and visit, since you can’t easily <code>requests.get</code> your own Colab tab from outside:</p>
+<p>Test like a detective, with <code>visit(app, ...)</code> lines at the bottom of your app’s cell:</p>
 <ol type="1">
 <li>Visit each page — does the HTML render? Every field you designed showing up?</li>
 <li>Visit your parameter route with a number that <strong>exists</strong> — right tip?</li>
