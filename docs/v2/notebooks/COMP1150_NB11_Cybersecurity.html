@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="Brendan Shea, PhD">
-<meta name="dcterms.date" content="2026-08-21">
+<meta name="dcterms.date" content="2026-11-28">
 
 <title>Notebook 11: Cybersecurity — Defending the Clinic – Computing Concepts with Python</title>
 <style>
@@ -79,7 +79,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-7f8f88aac4f3542376d5c11b86a4c14d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-de9c745101ea7fe6478d2d324050612a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-239bde3124289438291dc3edd76b87dd.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -205,7 +205,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">August 21, 2026</p>
+      <p class="date">November 28, 2026</p>
     </div>
   </div>
   
@@ -707,28 +707,49 @@ Figure&nbsp;3
 </section>
 <section id="step-2-fix-it-prompt-2" class="level3">
 <h3 class="anchored" data-anchor-id="step-2-fix-it-prompt-2">Step 2 — Fix It <em>(prompt #2)</em></h3>
-<p>Ask the AI to rewrite the app securely. Then <strong>verify each fix against what you learned</strong> — don’t just trust it:</p>
+<p>Ask the AI to rewrite the app securely. A prompt skeleton:</p>
+<blockquote class="blockquote">
+<p>Rewrite this Flask login app securely, fixing every vulnerability you listed. Set up an in-memory SQLite <code>users</code> table with one user, <code>mina</code>, whose password <code>hunter2</code> is stored with <code>generate_password_hash</code>. Don’t call <code>app.run()</code>. I’m testing it in Google Colab with a helper that sends requests to <code>app</code> directly. One code block.</p>
+</blockquote>
+<p>Then <strong>verify each fix against what you learned</strong> — don’t just trust it:</p>
 <ul>
 <li>The login query uses a <strong><code>?</code> placeholder</strong>, not an f-string.</li>
 <li>Passwords are checked with <strong><code>check_password_hash</code></strong>, never compared as plain text.</li>
 <li>The output escapes the username (or relies on a template that does).</li>
 <li>The <strong>API key comes from <code>os.environ</code></strong>, not a string in the file.</li>
 </ul>
-<p>Paste the AI’s hardened version below, and annotate — in comments — which section of this notebook each fix comes from.</p>
+<p>Run the helper cell below <strong>once</strong> (it’s plumbing: it lets you send a login attempt to your app without starting a server, and stops a stray <code>app.run()</code> from freezing the notebook). Then paste the AI’s hardened version into the cell after it, and annotate — in comments — which section of this notebook each fix comes from.</p>
+<div id="cell-60" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb33"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="co"># ── Run this once. It's plumbing — you don't need to read it. ──</span></span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> flask <span class="im">import</span> Flask</span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> try_login(app, username, password):</span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Send a login form to your app's /login route and print what comes back."""</span></span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a>    response <span class="op">=</span> app.test_client().post(<span class="st">"/login"</span>, data<span class="op">=</span>{<span class="st">"username"</span>: username, <span class="st">"password"</span>: password})</span>
+<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>username<span class="sc">!r:18}</span><span class="ss"> -&gt; </span><span class="sc">{</span>response<span class="sc">.</span>status<span class="sc">}</span><span class="ss"> | </span><span class="sc">{</span>response<span class="sc">.</span>get_data(as_text<span class="op">=</span><span class="va">True</span>)<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb33-8"><a href="#cb33-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-9"><a href="#cb33-9" aria-hidden="true" tabindex="-1"></a><span class="co"># AI-written code often ends with app.run(), which would freeze the notebook.</span></span>
+<span id="cb33-10"><a href="#cb33-10" aria-hidden="true" tabindex="-1"></a>Flask.run <span class="op">=</span> <span class="kw">lambda</span> <span class="va">self</span>, <span class="op">*</span>args, <span class="op">**</span>kwargs: <span class="bu">print</span>(<span class="st">"Skipping app.run(): use try_login(app, ...) instead."</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
 <div id="3cd35e52" class="cell" data-execution_count="17">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb33"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="co"># ✏️ Paste the AI's hardened app here. Add a comment on each fix naming</span></span>
-<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a><span class="co">#    the vulnerability it closes (e.g. "# fixes SQL injection - section 2").</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb34"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="co"># ✏️ Paste the AI's hardened app here. Add a comment on each fix naming</span></span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a><span class="co">#    the vulnerability it closes (e.g. "# fixes SQL injection - section 2").</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
 <section id="step-3-try-to-break-it-then-reflect" class="level3">
 <h3 class="anchored" data-anchor-id="step-3-try-to-break-it-then-reflect">Step 3 — Try to Break It, Then Reflect</h3>
-<p>Confirm the fixes actually work. On your hardened code, check:</p>
+<p>Confirm the fixes actually work. Run the cell below against your hardened app, then check:</p>
 <ol type="1">
 <li>Does the username <code>' OR '1'='1</code> still log you in? (It must not.)</li>
 <li>Is there any readable password or key left anywhere in the file? (There must not be.)</li>
 </ol>
 <p>Then reflect below, 2–3 sentences: What did the AI get wrong, or write insecurely, that you had to correct?</p>
 <p><em>AI is a fast first draft — and a fast first draft is often an insecure one. You verify.</em></p>
+<div id="cell-63" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb35"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a>try_login(app, <span class="st">"mina"</span>, <span class="st">"hunter2"</span>)              <span class="co"># should get in</span></span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>try_login(app, <span class="st">"mina"</span>, <span class="st">"wrong"</span>)                <span class="co"># should be denied</span></span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a>try_login(app, <span class="st">"' OR '1'='1"</span>, <span class="st">"' OR '1'='1"</span>)   <span class="co"># must be denied</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
 <p><em>(Your 2–3 sentence reflection — double-click to edit.)</em></p>
 </section>
 </section>
