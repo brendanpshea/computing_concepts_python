@@ -102,6 +102,9 @@
   table.db.leak tr.hit td { background: var(--bad-bg); }
   .switch { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
   .switch input { width: 18px; height: 18px; }
+  #info-more-list { margin: 6px 0 0; padding-left: 18px; }
+  #info-more-list li { margin-bottom: 5px; }
+  .cia-box { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
   .q { margin-bottom: 16px; }
   .q button { display: block; width: 100%; text-align: left; margin: 4px 0; border-radius: 8px; }
   .q button.right { border-color: var(--good); background: var(--good-bg); }
@@ -134,14 +137,15 @@
       <p id="info-text">Every device has a job and an address, and every device is something an attacker might target.</p>
       <p id="info-meta" class="muted"></p>
       <p id="info-risk" class="muted"></p>
-      <details id="info-more" hidden><summary>Dig deeper</summary><p id="info-more-text" style="margin-top:6px"></p></details>
+      <details id="info-more" hidden><summary>Dig deeper</summary><ul id="info-more-list"></ul></details>
       <div id="info-extra"></div>
-      <h3>Three things security protects (the "CIA triad")</h3>
-      <dl class="cia">
-        <dt>Confidentiality</dt><dd>Only the right people can <em>see</em> the data.</dd>
-        <dt>Integrity</dt><dd>Only the right people can <em>change</em> the data.</dd>
-        <dt>Availability</dt><dd>The system <em>works</em> when people need it.</dd>
-      </dl>
+      <details id="cia" class="cia-box" open><summary>The CIA triad: three things security protects</summary>
+        <dl class="cia">
+          <dt>Confidentiality</dt><dd>Only the right people can <em>see</em> the data.</dd>
+          <dt>Integrity</dt><dd>Only the right people can <em>change</em> the data.</dd>
+          <dt>Availability</dt><dd>The system <em>works</em> when people need it.</dd>
+        </dl>
+      </details>
     </section>
 
     <!-- TRAFFIC + ATTACK + DEFEND (shared) -->
@@ -175,20 +179,20 @@
 const CH = { 9: "Ch 9 · Databases", 10: "Ch 10 · Networks", 11: "Ch 11 · Security" };
 
 const NODES = {
-  attacker: { x: 110, y: 60,  icon: "🕵️", label: "Attacker", ip: "198.51.100.66", ch: 11, info: "Someone outside the college trying to get in. Could be a criminal after money, or a bored teenager.", risk: "Attackers usually pick the easiest way in — often a person, not a machine.", more: "Attackers have IP addresses too. Blocking one address rarely helps for long, because they can switch to another." },
-  internet: { x: 450, y: 60,  icon: "☁️", label: "Internet", ip: "everything else", ch: 10, info: "The global network of networks that connects the campus to everything else.", risk: "Anyone in the world can send traffic toward the campus from here.", more: "DNS lives out here. It is the internet's address book: it turns a name like wikipedia.org into an IP address that computers can actually use." },
-  firewall: { x: 450, y: 150, icon: "🧱", label: "Firewall", ip: "203.0.113.1 (public)", ch: 11, info: "The front gate. It checks traffic coming in and going out and blocks what breaks the rules.", risk: "A firewall can't stop traffic that looks normal, like an ordinary-looking email.", more: "One layer is never enough. Stacking several defenses so that one failure isn't a disaster is called defense in depth." },
-  router:   { x: 450, y: 240, icon: "🔀", label: "Core router", ip: "10.0.0.1", ch: 10, info: "The traffic director. It passes packets between the Wi-Fi, the offices, and the data center.", risk: "If every zone can talk to every other zone, one infected laptop can reach everything.", more: "A router reads the destination IP address stamped on each packet and forwards the packet one hop closer. It never needs to open the contents." },
-  wifi:     { x: 170, y: 330, icon: "📶", label: "Campus Wi-Fi", ip: "10.0.1.1", ch: 10, info: "Wireless access points that students and guests connect to.", risk: "Anyone nearby can try to join, or set up a fake network with a similar name.", more: "Radio signals go everywhere, so anyone nearby can capture them. Encryption (HTTPS) is what keeps the contents private." },
-  laptop:   { x: 90,  y: 440, icon: "💻", label: "Student laptop", ip: "10.0.1.23", ch: 10, info: "A personal device. On this network it is a client: it asks servers for things.", risk: "Risky downloads and missing updates make it an easy first victim.", more: "Notice the address starts with 10.0.1 — like everything else in the Wi-Fi zone. The address tells the router which zone a device is in." },
-  phone:    { x: 250, y: 440, icon: "📱", label: "Student phone", ip: "10.0.1.57", ch: 10, info: "Another client. It connects automatically to Wi-Fi networks it recognizes.", risk: "It may join a fake hotspot without its owner noticing.", more: "Every app on the phone that shows live information is sending HTTP requests to a server somewhere and getting responses back." },
-  office:   { x: 450, y: 340, icon: "🔌", label: "Office switch", ip: "10.0.2.1", ch: 10, info: "Connects the wired computers and printers in staff offices.", risk: "Devices plugged in here are usually trusted more than Wi-Fi devices.", more: "A switch connects devices within one zone. A router connects zones to each other." },
-  staffpc:  { x: 390, y: 440, icon: "🖥️", label: "Staff PC", ip: "10.0.2.14", ch: 11, info: "Used by an employee who can view and edit student records.", risk: "If the employee is tricked, the attacker gets the employee's access.", more: "The employee's password is never stored as-is. The system keeps only a salted hash, so even a stolen password table doesn't reveal the passwords." },
-  printer:  { x: 520, y: 440, icon: "🖨️", label: "Printer", ip: "10.0.2.40", ch: 11, info: "A shared office printer. It is a small computer too!", risk: "Printers are rarely updated and often still use the factory password.", more: "Anything with an IP address can be attacked — and can be used to attack other things." },
-  dc:       { x: 740, y: 330, icon: "🏢", label: "Data center", ip: "10.0.3.1", ch: 10, info: "The locked room (and network zone) where the college's servers live.", risk: "This is where the valuable data is, so this is where attackers want to end up.", more: "Many colleges now rent these servers from a cloud provider instead of owning them. The traffic works the same way; the room is just somewhere else." },
-  web:      { x: 640, y: 440, icon: "🌐", label: "Web server", ip: "10.0.3.10", ch: 10, info: "A program that waits for HTTP requests and answers them. It runs the college website and the grades portal.", risk: "It must be reachable from the internet, so it can be flooded with fake requests or fed malicious input.", more: "Think of a Flask app: a request for /grades runs a function, the function asks the database for your rows, and the result is sent back as an HTML page." },
-  db:       { x: 750, y: 440, icon: "🗄️", label: "Student records", ip: "10.0.3.20", ch: 9, info: "A relational database: tables of rows and columns holding grades, addresses, and financial aid information.", risk: "The most sensitive data on campus. A leak here harms real people.", more: "Programs talk to it in SQL. For example: SELECT course, grade FROM grades WHERE student_id = 1042 returns just one student's rows." },
-  mail:     { x: 860, y: 440, icon: "✉️", label: "Email server", ip: "10.0.3.30", ch: 11, info: "Sends and receives all campus email.", risk: "Email is the #1 way attackers reach the people inside a network.", more: "Anyone can put any name in an email's From line. That is why the sender's actual address matters more than the display name." },
+  attacker: { x: 110, y: 60,  icon: "🕵️", label: "Attacker", ip: "198.51.100.66", ch: 11, info: "Someone outside the college trying to get in. Could be a criminal after money, or a bored teenager.", risk: "Attackers usually pick the easiest way in — often a person, not a machine.", more: [["Why they do it", "Usually money (ransom, or selling stolen data). Sometimes spying, sometimes just showing off."], ["How they start", "By looking things up: staff names on the website, which software the college runs. This is called reconnaissance."], ["Why blocking them is hard", "An attacker can switch to a new IP address in seconds, so blocking one address rarely helps for long."]] },
+  internet: { x: 450, y: 60,  icon: "☁️", label: "Internet", ip: "everything else", ch: 10, info: "The global network of networks that connects the campus to everything else.", risk: "Anyone in the world can send traffic toward the campus from here.", more: [["A network of networks", "Nobody owns it. Thousands of separate networks agree to pass each other's packets along."], ["DNS lives out here", "DNS is the internet's address book. It turns a name like wikipedia.org into an IP address that computers can use."], ["No guarantees", "Packets can take different routes, arrive out of order, or get lost. TCP is what puts them back together."]] },
+  firewall: { x: 450, y: 150, icon: "🧱", label: "Firewall", ip: "203.0.113.1 (public)", ch: 11, info: "The front gate. It checks traffic coming in and going out and blocks what breaks the rules.", risk: "A firewall can't stop traffic that looks normal, like an ordinary-looking email.", more: [["How it decides", "It follows a list of rules, such as \"allow web traffic to the web server\" and \"block everything else coming in from outside.\""], ["What it looks at", "Mostly the envelope: where a packet came from, where it is going, and what kind of traffic it is. Not the message inside."], ["What it misses", "Anything that follows the rules: a phishing email, a stolen password typed into the real login page, SQL typed into a search box."], ["Defense in depth", "Because every layer misses something, security stacks several layers so that one failure isn't a disaster."]] },
+  router:   { x: 450, y: 240, icon: "🔀", label: "Core router", ip: "10.0.0.1", ch: 10, info: "The traffic director. It passes packets between the Wi-Fi, the offices, and the data center.", risk: "If every zone can talk to every other zone, one infected laptop can reach everything.", more: [["Reads the address", "It looks at the destination IP address on each packet and forwards the packet one hop closer. It never needs to open the contents."], ["Connects the zones", "Each zone has its own address range (10.0.1.x, 10.0.2.x, 10.0.3.x). Traffic between zones has to pass through here."], ["A natural checkpoint", "Since everything crosses it, this is where segmentation rules are enforced, like \"Wi-Fi devices may not reach the data center.\""]] },
+  wifi:     { x: 170, y: 330, icon: "📶", label: "Campus Wi-Fi", ip: "10.0.1.1", ch: 10, info: "Wireless access points that students and guests connect to.", risk: "Anyone nearby can try to join, or set up a fake network with a similar name.", more: [["Radio, not wire", "The signal passes through walls, so anyone nearby can capture what is sent."], ["Names prove nothing", "Any device can broadcast any network name. That is why a fake \"Campus-Free-WiFi\" works."], ["What protects you", "Encryption. With HTTPS, the contents stay private even on a network you don't trust."]] },
+  laptop:   { x: 90,  y: 440, icon: "💻", label: "Student laptop", ip: "10.0.1.23", ch: 10, info: "A personal device. On this network it is a client: it asks servers for things.", risk: "Risky downloads and missing updates make it an easy first victim.", more: [["A client", "It asks servers for things (pages, grades, email) and shows you the answers."], ["Its address", "It starts with 10.0.1, like everything in the Wi-Fi zone. That tells the router which zone the laptop is in."], ["Not managed", "The college can't force updates onto a personal device, so the network treats it as less trusted."]] },
+  phone:    { x: 250, y: 440, icon: "📱", label: "Student phone", ip: "10.0.1.57", ch: 10, info: "Another client. It connects automatically to Wi-Fi networks it recognizes.", risk: "It may join a fake hotspot without its owner noticing.", more: [["Always talking", "Every app that shows live information is sending HTTP requests to a server somewhere and getting responses back."], ["Auto-join", "It remembers network names and rejoins anything with a matching name, real or fake."], ["Your second factor", "It is also where most MFA codes arrive: \"something you have\" in addition to your password."]] },
+  office:   { x: 450, y: 340, icon: "🔌", label: "Office switch", ip: "10.0.2.1", ch: 10, info: "Connects the wired computers and printers in staff offices.", risk: "Devices plugged in here are usually trusted more than Wi-Fi devices.", more: [["Switch vs. router", "A switch connects devices within one zone. A router connects zones to each other."], ["Wired", "You have to physically plug in, which is harder for an outsider than joining Wi-Fi."], ["A trusted zone", "Devices here are allowed to reach more, so a compromised staff PC is more dangerous than a compromised student laptop."]] },
+  staffpc:  { x: 390, y: 440, icon: "🖥️", label: "Staff PC", ip: "10.0.2.14", ch: 11, info: "Used by an employee who can view and edit student records.", risk: "If the employee is tricked, the attacker gets the employee's access.", more: [["Access follows the person", "Whoever is logged in can do whatever that employee can do. Steal the login and you inherit the access."], ["Passwords are hashed", "The system never stores the password itself, only a salted hash. A stolen password table doesn't reveal the passwords."], ["Least privilege", "An advisor needs student records but not payroll. Giving each account only what it needs limits the damage."]] },
+  printer:  { x: 520, y: 440, icon: "🖨️", label: "Printer", ip: "10.0.2.40", ch: 11, info: "A shared office printer. It is a small computer too!", risk: "Printers are rarely updated and often still use the factory password.", more: [["It's a computer", "It has an IP address, an operating system, and storage that can keep copies of what was printed."], ["Default passwords", "Many are still set to the factory password, which anyone can look up online."], ["A stepping stone", "Attackers use forgotten devices like this as a quiet foothold for reaching everything else in the zone."]] },
+  dc:       { x: 740, y: 330, icon: "🏢", label: "Data center", ip: "10.0.3.1", ch: 10, info: "The locked room (and network zone) where the college's servers live.", risk: "This is where the valuable data is, so this is where attackers want to end up.", more: [["Servers", "Computers whose whole job is answering requests from other computers, all day and night."], ["Or the cloud", "Many colleges now rent these servers from a cloud provider. The traffic works the same way; the room is just somewhere else."], ["The most protected zone", "The fewest things are allowed in, because this is where the valuable data lives."]] },
+  web:      { x: 640, y: 440, icon: "🌐", label: "Web server", ip: "10.0.3.10", ch: 10, info: "A program that waits for HTTP requests and answers them. It runs the college website and the grades portal.", risk: "It must be reachable from the internet, so it can be flooded with fake requests or fed malicious input.", more: [["Request in, response out", "It waits for HTTP requests and sends back responses, usually HTML pages."], ["Like a Flask app", "A request for /grades runs a function. The function asks the database for your rows and builds a page from them."], ["Never trust input", "Anything typed into a form could be an attack, so input is validated and never pasted directly into SQL."]] },
+  db:       { x: 750, y: 440, icon: "🗄️", label: "Student records", ip: "10.0.3.20", ch: 9, info: "A relational database: tables of rows and columns holding grades, addresses, and financial aid information.", risk: "The most sensitive data on campus. A leak here harms real people.", more: [["Tables", "Data is organized into rows and columns. Each row is one record, such as one grade for one student."], ["SQL", "Programs ask it questions in SQL. SELECT … WHERE returns only the matching rows. Try it below."], ["Who talks to it", "Students never connect to it directly. The web server asks on their behalf, which is why the web server's code has to be careful."]] },
+  mail:     { x: 860, y: 440, icon: "✉️", label: "Email server", ip: "10.0.3.30", ch: 11, info: "Sends and receives all campus email.", risk: "Email is the #1 way attackers reach the people inside a network.", more: [["The From line can lie", "Anyone can put any name on an email. The sender's actual address matters more than the display name."], ["Where phishing arrives", "A filter here can scan for known bad links and lookalike addresses before a message reaches anyone."], ["Why inboxes are valuable", "\"Forgot your password?\" links for other accounts are sent by email, so controlling an inbox often unlocks everything else."]] },
 };
 const LINKS = [["attacker","internet"],["internet","firewall"],["firewall","router"],["router","wifi"],["wifi","laptop"],["wifi","phone"],
   ["router","office"],["office","staffpc"],["office","printer"],["router","dc"],["dc","web"],["dc","db"],["dc","mail"]];
@@ -417,6 +421,8 @@ const activeDefs = () => mode === "defend" ? defenses : new Set();
 const isTraffic = () => mode === "traffic";
 const scenario = () => isTraffic() ? TRIPS[tripId] : ATTACKS[attackId];
 
+let ciaClosed = false;
+const CIA_DEF = { Confidentiality: "who can see the data", Integrity: "who can change the data", Availability: "whether it works when needed" };
 function selectNode(id) {
   if (mode !== "explore") return;
   const n = NODES[id];
@@ -425,7 +431,8 @@ function selectNode(id) {
   $("info-text").textContent = n.info;
   $("info-meta").textContent = "Address: " + n.ip + "  ·  " + CH[n.ch];
   $("info-risk").textContent = "What could go wrong: " + n.risk;
-  $("info-more").hidden = false; $("info-more").open = false; $("info-more-text").textContent = n.more;
+  $("info-more").hidden = false; $("info-more").open = false; $("info-more-list").replaceChildren(...n.more.map(([lead, text]) => { const li = h("li"); li.append(h("b", "", lead + ". "), text); return li; }));
+  if (!ciaClosed) { ciaClosed = true; $("cia").open = false; }   // make room the first time a device is opened; students can reopen it
   $("info-extra").textContent = "";
   if (id === "db") $("info-extra").append(dbWidget(EXPLORE_QUERIES, 0, "Try a query on the grades table"));
 }
@@ -540,7 +547,7 @@ function resetRun() {
   clearMap(); $("log").textContent = "";
   const sc = scenario();
   if (sc.rogue) linkEls[linkKey("attacker", "phone")].classList.add("show");
-  $("sc-name").textContent = sc.name; $("sc-tag").textContent = isTraffic() ? sc.tag : "Targets: " + sc.cia;
+  $("sc-name").textContent = sc.name; $("sc-tag").textContent = isTraffic() ? sc.tag : `Targets: ${sc.cia} (${CIA_DEF[sc.cia]})`;
   updateButtons();
 }
 
