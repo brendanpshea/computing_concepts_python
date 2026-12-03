@@ -90,6 +90,18 @@
   details dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 6px 0 0; }
   details dt { font-weight: 600; margin: 0; color: var(--muted); }
   details dd { margin: 0; overflow-wrap: anywhere; }
+  .widget { margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font-size: .88rem; }
+  .widget .chips button { font-size: .8rem; padding: 3px 9px; }
+  .widget code.block { display: block; margin: 6px 0; padding: 6px; font-size: .78rem; }
+  .widget p { margin: 6px 0 0; }
+  table.db { border-collapse: collapse; width: 100%; font-size: .82rem; }
+  table.db th, table.db td { border: 1px solid var(--line); padding: 2px 6px; text-align: left; }
+  table.db th { background: var(--zone); }
+  table.db tr.miss td { opacity: .35; }
+  table.db tr.hit td { background: var(--accent-bg); font-weight: 600; }
+  table.db.leak tr.hit td { background: var(--bad-bg); }
+  .switch { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
+  .switch input { width: 18px; height: 18px; }
   .q { margin-bottom: 16px; }
   .q button { display: block; width: 100%; text-align: left; margin: 4px 0; border-radius: 8px; }
   .q button.right { border-color: var(--good); background: var(--good-bg); }
@@ -123,6 +135,7 @@
       <p id="info-meta" class="muted"></p>
       <p id="info-risk" class="muted"></p>
       <details id="info-more" hidden><summary>Dig deeper</summary><p id="info-more-text" style="margin-top:6px"></p></details>
+      <div id="info-extra"></div>
       <h3>Three things security protects (the "CIA triad")</h3>
       <dl class="cia">
         <dt>Confidentiality</dt><dd>Only the right people can <em>see</em> the data.</dd>
@@ -240,6 +253,7 @@ const DEFENSES = {
 const BUDGET = 5;
 
 const IN = ["attacker", "internet", "firewall", "router"];
+const STUDENT = ["laptop", "wifi", "router", "dc", "web"];   // an ordinary student request, shown alongside the DDoS flood
 const ATTACKS = {
   phishing: { name: "Phishing", cia: "Confidentiality", steps: [
     { title: "The bait", path: [...IN, "dc", "mail"], pk: { label: "Fake email" }, text: "The attacker sends a fake \"Your password expires today\" email. It looks like ordinary mail, so the firewall lets it through.",
@@ -254,7 +268,7 @@ const ATTACKS = {
     { title: "The odd input", ch: 9, path: [...IN, "dc", "web"], pk: { label: "Search form" }, text: "The website has a \"find a student\" search box. Instead of a name, the attacker types a piece of SQL.",
       peek: { From: "198.51.100.66 (attacker)", To: "10.0.3.10 (web server)", Type: "HTTPS", Inside: "name = ' OR 1=1 --" } },
     { title: "The tricked query", ch: 9, path: ["web", "dc", "db"], pk: { label: "SQL query" }, hit: ["db"], text: "The web server pastes that text straight into its query. The database can't tell the data from the commands, so it runs the whole thing.",
-      peek: { From: "10.0.3.10 (web server)", To: "10.0.3.20 (database)", Type: "SQL", Inside: "SELECT * FROM students WHERE name = '' OR 1=1 --'" },
+      widget: "db",
       block: { by: "param", at: "web", text: "With a parameterized query, input is always treated as data, never as code. The database looks for a student literally named ' OR 1=1 -- and finds nobody." } },
     { title: "The dump", ch: 9, path: ["db", "dc", "router", "firewall", "internet", "attacker"], pk: { label: "Every row", count: 8 }, text: "1=1 is always true, so the database returns every student's record. It flows out through the firewall looking like a normal web page." },
   ]},
@@ -267,9 +281,10 @@ const ATTACKS = {
   ], recover: { by: "backups", heal: ["db", "staffpc"], text: "IT wipes the infected machines and restores last night's backup. A rough day, but no ransom is paid." } },
   ddos: { name: "DDoS flood", cia: "Availability", steps: [
     { title: "The army", ch: 10, path: ["attacker", "internet"], pk: { label: "\"Attack now\"" }, text: "The attacker controls a \"botnet\": thousands of hacked cameras, routers, and PCs around the world." },
-    { title: "The flood", ch: 10, path: ["internet", "firewall", "router", "dc", "web"], pk: { label: "Millions of requests", count: 22 }, text: "On registration day, every bot sends HTTP requests to the campus website at once. Each one looks like a normal visitor.",
-      block: { by: "ddos", at: "firewall", text: "The filtering service recognizes the flood and drops the fake requests. Real students get through." } },
-    { title: "The crash", path: [], hit: ["web"], text: "The web server can't keep up and stops responding. No data is stolen, but nobody can register for classes." },
+    { title: "The flood", ch: 10, path: ["internet", "firewall", "router", "dc", "web"], pk: { label: "Millions of requests", count: 22 }, also: { path: STUDENT }, text: "On registration day, every bot sends HTTP requests to the campus website at once. Each one looks like a normal visitor.",
+      block: { by: "ddos", at: "firewall", also: { path: STUDENT, label: "Page loads ✓" }, text: "The filtering service recognizes the flood and drops the fake requests. Real students get through — watch the blue request arrive." } },
+    { title: "The crash", path: ["internet", "firewall", "router", "dc", "web"], pk: { label: "Still flooding", count: 22 }, also: { path: STUDENT.slice(0, 4), label: "Timed out ✖" }, hit: ["web"],
+      text: "The web server can't keep up and stops responding. No data is stolen, but nobody can register for classes. Watch the blue student request: it never gets an answer." },
   ]},
   brute: { name: "Password guessing", cia: "Confidentiality", steps: [
     { title: "The guessing", path: [...IN, "dc", "mail"], pk: { label: "Password guesses", count: 10 }, text: "A program tries thousands of common passwords against every staff email account.",
@@ -284,7 +299,7 @@ const ATTACKS = {
     { title: "The connection", ch: 10, path: ["phone", "attacker"], pk: { label: "Join request", kind: "ok" }, hit: ["phone"], text: "A student's phone joins the fake network because its signal is stronger than the real one.",
       block: { by: "training", at: "phone", text: "The student knows the real network's name and that it requires a login, so they don't join." } },
     { title: "The eavesdropping", path: ["attacker", "internet"], pk: { label: "Copied traffic" }, text: "Everything the phone sends now passes through the attacker's laptop, who can read anything that isn't scrambled.",
-      peek: { From: "10.0.1.57 (student phone)", To: "An old website still using plain HTTP", Type: "HTTP (no S!)", Inside: "username=jlee & password=Summer2026!" },
+      widget: "tls",
       block: { by: "encrypt", at: "attacker", text: "HTTPS and VPNs scramble the traffic. The attacker captures it but sees only gibberish." } },
   ]},
 };
@@ -346,42 +361,46 @@ function clearMap() {
 }
 
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-/* Send a stream of packets along a path. The lead packet carries a label and stays at the destination. */
+/* Send a stream of packets along a path. The lead packet carries a label and stays at the destination.
+   pk.also adds a second stream (normal traffic) that runs at the same time. */
+const SEG = 560;
+const place = (g, x, y) => g.setAttribute("transform", `translate(${x + g._jx},${y + g._jy})`);
+function buildStream(sp) {
+  const bad = sp.kind !== "ok", pts = sp.path.map(id => NODES[id]);
+  if (sp.main) for (let i = 0; i < sp.path.length - 1; i++) { const l = linkEls[linkKey(sp.path[i], sp.path[i + 1])]; if (l) { l.classList.add("hot"); l.classList.toggle("bad", bad); } }
+  const count = reduceMotion ? 1 : (sp.count || 3), flood = count > 12, gap = flood ? 60 : 160, travel = SEG * (pts.length - 1), dots = [];
+  for (let i = count - 1; i >= 0; i--) {                         // lead drawn last so it sits on top
+    const g = el("g"); g.append(dotShape(bad));
+    g._jx = flood && i ? (Math.random() - .5) * 22 : 0; g._jy = flood && i ? (Math.random() - .5) * 22 : 0;
+    if (i === 0 && sp.label) {
+      const w = sp.label.length * 7 + 16, pill = el("g", { class: "pill" });
+      pill.append(el("rect", { x: -w / 2, y: -36, width: w, height: 20, rx: 10 }), el("text", { y: -22 }, sp.label));
+      g.append(pill);
+    }
+    dots[i] = g; pktLayer.append(g); place(g, pts[0].x, pts[0].y);
+  }
+  return { pts, dots, gap, travel, total: travel + gap * (count - 1), end: pts[pts.length - 1] };
+}
 function animate(path, pk = {}) {
   clearPackets();
   const my = animId;
   return new Promise(done => {
-    if (path.length < 2) return done();
-    const bad = pk.kind !== "ok";
-    for (let i = 0; i < path.length - 1; i++) { const l = linkEls[linkKey(path[i], path[i + 1])]; if (l) { l.classList.add("hot"); l.classList.toggle("bad", bad); } }
-    const pts = path.map(id => NODES[id]);
-    const count = reduceMotion ? 1 : (pk.count || 3), flood = count > 12;
-    const gap = flood ? 60 : 160, seg = 560, travel = seg * (pts.length - 1), total = travel + gap * (count - 1);
-    const dots = [];
-    for (let i = count - 1; i >= 0; i--) {                       // lead drawn last so it sits on top
-      const g = el("g"); g.append(dotShape(bad));
-      g._jx = flood && i ? (Math.random() - .5) * 22 : 0; g._jy = flood && i ? (Math.random() - .5) * 22 : 0;
-      if (i === 0 && pk.label) {
-        const w = pk.label.length * 7 + 16, pill = el("g", { class: "pill" });
-        pill.append(el("rect", { x: -w / 2, y: -36, width: w, height: 20, rx: 10 }), el("text", { y: -22 }, pk.label));
-        g.append(pill);
-      }
-      dots[i] = g; pktLayer.append(g);
-    }
-    const place = (g, x, y) => g.setAttribute("transform", `translate(${x + g._jx},${y + g._jy})`);
-    const end = pts[pts.length - 1];
-    if (reduceMotion) { place(dots[0], end.x, end.y); return done(); }
-    dots.forEach(g => place(g, pts[0].x, pts[0].y));
+    const specs = [{ ...pk, path, main: true }];
+    if (pk.also) specs.push({ kind: "ok", ...pk.also });
+    const streams = specs.filter(sp => sp.path.length > 1).reverse().map(buildStream);   // normal traffic drawn under the main stream
+    if (!streams.length) return done();
+    if (reduceMotion) { streams.forEach(s => place(s.dots[0], s.end.x, s.end.y)); return done(); }
+    const total = Math.max(...streams.map(s => s.total));
     let t0 = null;
     function frame(t) {
       if (my !== animId) return done();                          // cancelled by reset / next animation
       if (t0 === null) t0 = t;
-      dots.forEach((g, i) => {
-        const e = Math.max(0, Math.min(t - t0 - i * gap, travel));
-        const k = Math.min(Math.floor(e / seg), pts.length - 2), u = (e - k * seg) / seg;
-        place(g, pts[k].x + (pts[k + 1].x - pts[k].x) * u, pts[k].y + (pts[k + 1].y - pts[k].y) * u);
-        if (i > 0 && e >= travel) g.style.display = "none";
-      });
+      streams.forEach(s => s.dots.forEach((g, i) => {
+        const e = Math.max(0, Math.min(t - t0 - i * s.gap, s.travel));
+        const k = Math.min(Math.floor(e / SEG), s.pts.length - 2), u = (e - k * SEG) / SEG;
+        place(g, s.pts[k].x + (s.pts[k + 1].x - s.pts[k].x) * u, s.pts[k].y + (s.pts[k + 1].y - s.pts[k].y) * u);
+        if (i > 0 && e >= s.travel) g.style.display = "none";
+      }));
       if (t - t0 < total) requestAnimationFrame(frame); else done();
     }
     requestAnimationFrame(frame);
@@ -405,7 +424,58 @@ function selectNode(id) {
   $("info-meta").textContent = "Address: " + n.ip + "  ·  " + CH[n.ch];
   $("info-risk").textContent = "What could go wrong: " + n.risk;
   $("info-more").hidden = false; $("info-more").open = false; $("info-more-text").textContent = n.more;
+  $("info-extra").textContent = "";
+  if (id === "db") $("info-extra").append(dbWidget(EXPLORE_QUERIES, 0, "Try a query on the grades table"));
 }
+
+/* ---------- click-to-explore widgets ---------- */
+const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const GRADES = [
+  [1042, "Ana Lopez", "COMP 1150", "A"], [1042, "Ana Lopez", "ENGL 1117", "B+"], [1042, "Ana Lopez", "MATH 1115", "A-"],
+  [1077, "Ben Okafor", "COMP 1150", "B"], [1077, "Ben Okafor", "BIOL 1220", "A"],
+  [1103, "Mai Tran", "COMP 1150", "A"], [1103, "Mai Tran", "ENGL 1117", "C+"],
+];
+const EXPLORE_QUERIES = [
+  { label: "One student", sql: "SELECT * FROM grades WHERE student_id = 1042", test: r => r[0] === 1042 },
+  { label: "One course", sql: "SELECT * FROM grades WHERE course = 'COMP 1150'", test: r => r[2] === "COMP 1150" },
+  { label: "Course AND grade", sql: "SELECT * FROM grades WHERE course = 'COMP 1150' AND grade = 'A'", test: r => r[2] === "COMP 1150" && r[3] === "A" },
+];
+const sqliQueries = blocked => [
+  { label: "Normal search", sql: "SELECT * FROM grades WHERE name = 'Mai Tran'", test: r => r[1] === "Mai Tran", note: "This is what the search box was built to do." },
+  blocked
+    ? { label: "Attacker's input, parameterized", sql: "SELECT * FROM grades WHERE name = ?", test: () => false, note: "The ? is filled in with the exact text ' OR 1=1 -- as a name. Nobody has that name, so nothing comes back." }
+    : { label: "Attacker's input", sql: "SELECT * FROM grades WHERE name = '' OR 1=1 --'", test: () => true, leak: true, note: "1=1 is true for every row, so every row comes back." },
+];
+/* A tiny table plus a few canned queries; choosing one highlights the rows it returns. */
+function dbWidget(queries, start, heading) {
+  const box = h("div", "widget"), chips = h("div", "chips"), sql = h("code", "block"), table = h("table", "db"), note = h("p");
+  const head = h("tr"); ["", "student_id", "name", "course", "grade"].forEach(c => head.append(h("th", "", c))); table.append(head);
+  const rows = GRADES.map(r => { const tr = h("tr"); tr.append(h("td", "", "")); r.forEach(v => tr.append(h("td", "", v))); table.append(tr); return tr; });
+  const btns = queries.map((q, i) => { const b = h("button", "", q.label); b.onclick = () => show(i); chips.append(b); return b; });
+  function show(i) {
+    const q = queries[i]; let n = 0;
+    btns.forEach((b, j) => b.setAttribute("aria-pressed", j === i));
+    sql.textContent = q.sql; table.classList.toggle("leak", !!q.leak);
+    rows.forEach((tr, k) => { const hit = q.test(GRADES[k]); if (hit) n++; tr.className = hit ? "hit" : "miss"; tr.firstChild.textContent = hit ? "▶" : ""; });
+    note.textContent = `${n} of ${GRADES.length} rows returned. ${q.note || ""}`;
+  }
+  box.append(h("b", "", heading), chips, sql, table, note); show(start);
+  return box;
+}
+/* The same captured packet, with and without HTTPS. */
+function tlsWidget(on) {
+  const box = h("div", "widget"), label = h("label", "switch"), input = h("input"), cap = h("code", "block"), note = h("p");
+  input.type = "checkbox"; input.checked = on;
+  label.append(input, "The website uses HTTPS");
+  const show = () => {
+    cap.textContent = input.checked ? "17 03 03 00 45 a9 f2 0c 7e 1b d4 93 5f 88 e0 36 c1 4a 7d 02 bb 9e 61 f5 …" : "POST /login   username=jlee & password=Summer2026!";
+    note.textContent = input.checked ? "🔒 Same packet, same attacker — but without the key it is just noise." : "Readable. The attacker now has a working password.";
+  };
+  input.onchange = show; show();
+  box.append(label, h("p", "muted", "What the attacker's laptop captured:"), cap, note);
+  return box;
+}
+const WIDGETS = { db: blocked => dbWidget(sqliQueries(blocked), 1, "The grades table"), tls: blocked => tlsWidget(blocked) };
 
 function logLine(cls, title, text, opt = {}) {
   const li = document.createElement("li"); li.className = cls;
@@ -423,6 +493,7 @@ function logLine(cls, title, text, opt = {}) {
     row("In transit", opt.peek.locked ? "🔒 Encrypted. Anyone who intercepts it sees only scrambled bytes." : "Not encrypted here — anyone who intercepts it can read it.");
     d.append(s, dl); li.append(d);
   }
+  if (opt.widget) li.append(opt.widget);
   $("log").append(li); li.scrollIntoView({ block: "nearest" });
 }
 
@@ -452,12 +523,14 @@ async function nextStep() {
   let path = s.path;
   if (blocked && path.includes(s.block.at)) path = path.slice(0, path.indexOf(s.block.at) + 1);
   const pk = { kind: traffic ? "ok" : "bad", ...s.pk };
+  const also = blocked ? s.block.also : s.also;
+  if (also) pk.also = also;
   last = { path, pk };
   busy = true; $("next").disabled = true; $("replay").disabled = true;
   await animate(path, pk);
   if (token !== runToken) return;           // user reset or switched while animating
   busy = false;
-  const label = `Step ${stepIdx + 1}: ${s.title}`, opt = { ch: s.ch || (traffic ? 10 : 11), peek: s.peek };
+  const label = `Step ${stepIdx + 1}: ${s.title}`, opt = { ch: s.ch || (traffic ? 10 : 11), peek: s.peek, widget: s.widget && WIDGETS[s.widget](blocked) };
   if (blocked) {
     mark(s.block.at, "safe", "🛡️");
     logLine("warn", label, s.text, opt);
