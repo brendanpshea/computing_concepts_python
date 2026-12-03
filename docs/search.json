@@ -1986,5 +1986,12 @@
     "title": "Notebook 7: Algorithms, Complexity & the Limits of Computation",
     "section": "Part 2 — The Limits of Computation",
     "text": "Part 2 — The Limits of Computation\nSo far, every problem has had a fast-enough answer: search smarter, sort first, count the steps. Now the Cheshire Cat fades into view, all grin, and asks a different kind of question. Not “how long will it take?” but: “Are there questions a machine can never answer at all — no matter how clever the algorithm, no matter how fast the computer?”\nThe astonishing answer, proved in 1936 by a mathematician named Alan Turing, is yes. This part is about ideas, not code. Read it like a set of philosophy puzzles."
+  },
+  {
+    "objectID": "index.html#interactive-activities",
+    "href": "index.html#interactive-activities",
+    "title": "Computing Concepts with Python",
+    "section": "Interactive activities",
+    "text": "Interactive activities\n\nCampus Network: Attacks and Defenses — explore a simplified college network, step through five common attacks, and choose defenses to stop them. A first look at cybersecurity; pairs with Notebook 11."
   }
 ]

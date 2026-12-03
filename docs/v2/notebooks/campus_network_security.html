@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campus Network: Attacks and Defenses</title>
+<style>
+  :root {
+    --bg: #f4f6f9; --card: #ffffff; --ink: #1c2430; --muted: #5b6676; --line: #c9d1dc;
+    --accent: #2456c7; --bad: #c62f2f; --bad-bg: #fde8e6; --good: #1d7f4e; --good-bg: #e2f5ea;
+    --warn: #9a5b00; --warn-bg: #fff1d6; --zone: #eef2f7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12161c; --card: #1b212b; --ink: #e6eaf0; --muted: #9aa6b6; --line: #3a4453;
+      --accent: #7aa5ff; --bad: #ff7b72; --bad-bg: #40201f; --good: #56d18b; --good-bg: #17352a;
+      --warn: #f0b95a; --warn-bg: #3a2c12; --zone: #171c25;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { padding: 16px 24px 0; max-width: 1400px; margin: auto; }
+  h1 { margin: 0 0 4px; font-size: 1.5rem; }
+  header p { margin: 0 0 12px; color: var(--muted); }
+  .tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 2px solid var(--line); }
+  .tabs button {
+    font: inherit; font-weight: 600; padding: 10px 18px; border: 0; background: none; color: var(--muted);
+    border-bottom: 3px solid transparent; margin-bottom: -2px; cursor: pointer;
+  }
+  .tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; padding: 16px 24px 32px; max-width: 1400px; margin: auto; }
+  @media (max-width: 950px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .map { padding: 8px; }
+  svg { width: 100%; height: auto; display: block; }
+  h2 { font-size: 1.1rem; margin: 0 0 8px; }
+  h3 { font-size: .95rem; margin: 14px 0 6px; }
+  p { margin: 0 0 10px; }
+  .muted { color: var(--muted); font-size: .9rem; }
+
+  /* map */
+  .zone { fill: var(--zone); stroke: var(--line); stroke-dasharray: 6 5; }
+  .zone-label { fill: var(--muted); font-size: 13px; font-weight: 600; }
+  .link { stroke: var(--line); stroke-width: 3; }
+  .link.hot { stroke: var(--bad); stroke-width: 4; }
+  .link.rogue { stroke: var(--bad); stroke-dasharray: 5 6; display: none; }
+  .link.rogue.show { display: inline; }
+  .node circle { fill: var(--card); stroke: var(--muted); stroke-width: 2.5; }
+  .node text.icon { font-size: 24px; text-anchor: middle; dominant-baseline: central; }
+  .node text.label { font-size: 13px; text-anchor: middle; fill: var(--ink); font-weight: 600; }
+  .node text.badge { font-size: 18px; text-anchor: middle; dominant-baseline: central; }
+  .node.clickable { cursor: pointer; }
+  .node.clickable:hover circle, .node:focus-visible circle { stroke: var(--accent); stroke-width: 4; }
+  .node:focus { outline: none; }
+  .node.sel circle { stroke: var(--accent); stroke-width: 4; }
+  .node.bad circle { stroke: var(--bad); fill: var(--bad-bg); stroke-width: 4; }
+  .node.safe circle { stroke: var(--good); fill: var(--good-bg); stroke-width: 4; }
+  #packet { fill: var(--bad); stroke: var(--card); stroke-width: 2; }
+
+  /* panel */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button, .btn {
+    font: inherit; font-size: .9rem; padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--line);
+    background: var(--card); color: var(--ink); cursor: pointer;
+  }
+  .chips button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .btn { border-radius: 8px; font-weight: 600; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--card); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+  fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 12px 0 0; padding: 8px 12px; }
+  legend { font-weight: 600; font-size: .9rem; padding: 0 4px; }
+  fieldset label { display: block; font-size: .9rem; padding: 2px 0; cursor: pointer; }
+  ol.log { list-style: none; padding: 0; margin: 0; }
+  ol.log li { border-left: 4px solid var(--line); padding: 6px 10px; margin-bottom: 8px; border-radius: 0 6px 6px 0; font-size: .92rem; }
+  ol.log li b { display: block; }
+  ol.log li.bad { border-color: var(--bad); background: var(--bad-bg); }
+  ol.log li.good { border-color: var(--good); background: var(--good-bg); }
+  ol.log li.warn { border-color: var(--warn); background: var(--warn-bg); }
+  .tag { display: inline-block; font-size: .78rem; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .q { margin-bottom: 16px; }
+  .q button { display: block; width: 100%; text-align: left; margin: 4px 0; border-radius: 8px; }
+  .q button.right { border-color: var(--good); background: var(--good-bg); }
+  .q button.wrong { border-color: var(--bad); background: var(--bad-bg); }
+  .q .fb { font-size: .88rem; color: var(--muted); min-height: 1.2em; }
+  dl { margin: 0; } dt { font-weight: 700; margin-top: 8px; } dd { margin: 0; font-size: .92rem; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Campus Network: Attacks and Defenses</h1>
+  <p>A simplified college network. Explore it, watch it get attacked, then try to protect it.</p>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-tab="explore" aria-selected="true">1. Explore</button>
+    <button role="tab" data-tab="attack" aria-selected="false">2. Attack</button>
+    <button role="tab" data-tab="defend" aria-selected="false">3. Defend</button>
+    <button role="tab" data-tab="check" aria-selected="false">4. Check yourself</button>
+  </div>
+</header>
+
+<main>
+  <div class="card map"><svg id="map" viewBox="0 0 940 500" role="img" aria-label="Diagram of a campus network"></svg></div>
+
+  <div class="card" id="panel">
+    <!-- EXPLORE -->
+    <section id="p-explore">
+      <h2 id="info-title">Click any device on the map</h2>
+      <p id="info-text">Every device has a job, and every device is something an attacker might target.</p>
+      <p id="info-risk" class="muted"></p>
+      <h3>Three things security protects (the "CIA triad")</h3>
+      <dl>
+        <dt>Confidentiality</dt><dd>Only the right people can <em>see</em> the data.</dd>
+        <dt>Integrity</dt><dd>Only the right people can <em>change</em> the data.</dd>
+        <dt>Availability</dt><dd>The system <em>works</em> when people need it.</dd>
+      </dl>
+    </section>
+
+    <!-- ATTACK + DEFEND (shared) -->
+    <section id="p-sim" hidden>
+      <h2 id="sim-title">Pick an attack</h2>
+      <p id="sim-intro" class="muted"></p>
+      <div class="chips" id="attack-chips"></div>
+      <fieldset id="defenses" hidden>
+        <legend>Defenses — budget: <span id="budget">0</span> of 4</legend>
+      </fieldset>
+      <div class="row">
+        <button class="btn primary" id="next">Next step ▶</button>
+        <button class="btn" id="reset">Reset</button>
+        <button class="btn" id="testall" hidden>Test all 5 attacks</button>
+      </div>
+      <p><strong id="atk-name"></strong> <span class="tag" id="atk-cia"></span></p>
+      <ol class="log" id="log" aria-live="polite"></ol>
+    </section>
+
+    <!-- CHECK -->
+    <section id="p-check" hidden>
+      <h2>Check yourself</h2>
+      <div id="quiz"></div>
+    </section>
+  </div>
+</main>
+
+<script>
+const NODES = {
+  attacker: { x: 110, y: 60,  icon: "🕵️", label: "Attacker", info: "Someone outside the college trying to get in. Could be a criminal after money, or a bored teenager.", risk: "Attackers usually pick the easiest way in — often a person, not a machine." },
+  internet: { x: 450, y: 60,  icon: "☁️", label: "Internet", info: "The global network that connects the campus to everything else.", risk: "Anyone in the world can send traffic toward the campus from here." },
+  firewall: { x: 450, y: 150, icon: "🧱", label: "Firewall", info: "The front gate. It checks traffic coming in and going out and blocks what breaks the rules.", risk: "A firewall can't stop traffic that looks normal, like an ordinary-looking email." },
+  router:   { x: 450, y: 240, icon: "🔀", label: "Core router", info: "The traffic director. It passes data between the Wi-Fi, the offices, and the data center.", risk: "If every zone can talk to every other zone, one infected laptop can reach everything." },
+  wifi:     { x: 170, y: 330, icon: "📶", label: "Campus Wi-Fi", info: "Wireless access points that students and guests connect to.", risk: "Anyone nearby can try to join, or set up a fake network with a similar name." },
+  laptop:   { x: 90,  y: 440, icon: "💻", label: "Student laptop", info: "A personal device. The college doesn't control what's installed on it.", risk: "Risky downloads and missing updates make it an easy first victim." },
+  phone:    { x: 250, y: 440, icon: "📱", label: "Student phone", info: "Connects automatically to Wi-Fi networks it recognizes.", risk: "It may join a fake hotspot without its owner noticing." },
+  office:   { x: 450, y: 340, icon: "🔌", label: "Office switch", info: "Connects the wired computers and printers in staff offices.", risk: "Devices plugged in here are usually trusted more than Wi-Fi devices." },
+  staffpc:  { x: 390, y: 440, icon: "🖥️", label: "Staff PC", info: "Used by an employee who can view and edit student records.", risk: "If the employee is tricked, the attacker gets the employee's access." },
+  printer:  { x: 520, y: 440, icon: "🖨️", label: "Printer", info: "A shared office printer. It is a small computer too!", risk: "Printers are rarely updated and often still use the factory password." },
+  dc:       { x: 740, y: 330, icon: "🏢", label: "Data center", info: "The locked room (and network zone) where the college's servers live.", risk: "This is where the valuable data is, so this is where attackers want to end up." },
+  web:      { x: 640, y: 440, icon: "🌐", label: "Web server", info: "Runs the college website and the registration portal.", risk: "It must be reachable from the internet, so it can be flooded with fake requests." },
+  db:       { x: 750, y: 440, icon: "🗄️", label: "Student records", info: "The database of grades, addresses, and financial aid information.", risk: "The most sensitive data on campus. A leak here harms real people." },
+  mail:     { x: 860, y: 440, icon: "✉️", label: "Email server", info: "Sends and receives all campus email.", risk: "Email is the #1 way attackers reach the people inside a network." },
+};
+const LINKS = [["attacker","internet"],["internet","firewall"],["firewall","router"],["router","wifi"],["wifi","laptop"],["wifi","phone"],
+  ["router","office"],["office","staffpc"],["office","printer"],["router","dc"],["dc","web"],["dc","db"],["dc","mail"]];
+const ZONES = [{ x: 30, w: 290, label: "Wi-Fi zone" }, { x: 335, w: 245, label: "Offices" }, { x: 595, w: 325, label: "Data center" }];
+
+const DEFENSES = {
+  filter:   "Email filtering",
+  training: "Security awareness training",
+  mfa:      "Multi-factor authentication (MFA)",
+  antivirus:"Antivirus + software updates",
+  segment:  "Network segmentation",
+  backups:  "Offline backups",
+  ddos:     "Traffic filtering (anti-DDoS)",
+  lockout:  "Strong passwords + account lockout",
+  encrypt:  "Encryption (HTTPS / VPN)",
+};
+
+const IN = ["attacker", "internet", "firewall", "router"];
+const ATTACKS = {
+  phishing: { name: "Phishing", cia: "Confidentiality", steps: [
+    { title: "The bait", path: [...IN, "dc", "mail"], text: "The attacker sends a fake \"Your password expires today\" email. It looks like ordinary mail, so the firewall lets it through.",
+      block: { by: "filter", at: "mail", text: "The email filter spots the fake link and quarantines the message before anyone sees it." } },
+    { title: "The click", path: ["mail", "dc", "router", "office", "staffpc"], hit: ["staffpc"], text: "A busy staff member clicks the link and types their password into a fake login page.",
+      block: { by: "training", at: "staffpc", text: "The staff member notices the strange sender address and reports the email instead of clicking." } },
+    { title: "The break-in", path: [...IN, "dc", "db"], hit: ["db"], text: "The attacker logs in to student records with the stolen password. To the system, it looks like the real employee.",
+      block: { by: "mfa", at: "db", text: "The password isn't enough. The login also needs a code from the employee's phone, which the attacker doesn't have." } },
+  ]},
+  ransomware: { name: "Ransomware", cia: "Availability", steps: [
+    { title: "The download", path: ["internet", "firewall", "router", "wifi", "laptop"], hit: ["laptop"], text: "A student downloads a \"free\" game on campus Wi-Fi. Malware is hidden inside.",
+      block: { by: "antivirus", at: "laptop", text: "Antivirus recognizes the malware and deletes it. Updates have closed the hole it needed." } },
+    { title: "The spread", path: ["laptop", "wifi", "router", "dc", "db"], hit: ["db", "staffpc"], text: "The malware quietly copies itself across the network to every machine it can reach.",
+      block: { by: "segment", at: "router", text: "The Wi-Fi zone isn't allowed to talk to the offices or data center. The malware is stuck on one laptop." } },
+    { title: "The ransom", path: [], text: "Every file is encrypted (scrambled). A note appears: \"Pay $500,000 in Bitcoin to get your files back.\" Classes are cancelled." },
+  ], recover: { by: "backups", heal: ["db", "staffpc"], text: "IT wipes the infected machines and restores last night's backup. A rough day, but no ransom is paid." } },
+  ddos: { name: "DDoS flood", cia: "Availability", steps: [
+    { title: "The army", path: ["attacker", "internet"], text: "The attacker controls a \"botnet\": thousands of hacked cameras, routers, and PCs around the world." },
+    { title: "The flood", path: ["internet", "firewall", "router", "dc", "web"], text: "On registration day, every bot requests the campus website at once — millions of fake visits.",
+      block: { by: "ddos", at: "firewall", text: "The filtering service recognizes the flood and drops the fake requests. Real students get through." } },
+    { title: "The crash", path: [], hit: ["web"], text: "The web server can't keep up and stops responding. No data is stolen, but nobody can register for classes." },
+  ]},
+  brute: { name: "Password guessing", cia: "Confidentiality", steps: [
+    { title: "The guessing", path: [...IN, "dc", "mail"], text: "A program tries thousands of common passwords — 123456, password, Summer2026! — against every staff email account.",
+      block: { by: "lockout", at: "mail", text: "Accounts lock after 5 wrong guesses, and long, unique passwords aren't on the attacker's list." } },
+    { title: "The match", path: [], hit: ["mail"], text: "One account really does use \"Summer2026!\". The attacker can now read that person's email.",
+      block: { by: "mfa", at: "mail", text: "The guess was right, but the login also needs a code from the owner's phone. The attacker is stuck." } },
+    { title: "The reuse", path: ["mail", "dc", "db"], hit: ["db"], text: "People reuse passwords. The same one opens the student records system too." },
+  ]},
+  twin: { name: "Fake Wi-Fi", cia: "Confidentiality", rogue: true, steps: [
+    { title: "The trap", path: ["attacker", "phone"], text: "The attacker sits in the library with a hotspot named \"Campus-Free-WiFi\". (This is called an evil twin.)" },
+    { title: "The connection", path: ["phone", "attacker"], hit: ["phone"], text: "A student's phone joins the fake network because its signal is stronger than the real one.",
+      block: { by: "training", at: "phone", text: "The student knows the real network's name and that it requires a login, so they don't join." } },
+    { title: "The eavesdropping", path: ["attacker", "internet"], text: "Everything the phone sends now passes through the attacker's laptop, who can read anything that isn't scrambled.",
+      block: { by: "encrypt", at: "attacker", text: "HTTPS and VPNs scramble the traffic. The attacker captures it but sees only gibberish." } },
+  ]},
+};
+
+const QUIZ = [
+  { q: "A flood of fake traffic knocks the registration site offline. Which part of the CIA triad was attacked?", a: ["Confidentiality", "Integrity", "Availability"], c: 2, why: "Nothing was stolen or changed — the system just wasn't there when people needed it." },
+  { q: "Which defense helps even after an attacker has learned your password?", a: ["A firewall", "Multi-factor authentication", "Antivirus"], c: 1, why: "MFA requires something you have (like your phone) in addition to something you know." },
+  { q: "Backups don't stop ransomware from getting in. So why bother?", a: ["They let you recover without paying", "They hide your files from attackers", "They make the network faster"], c: 0, why: "Security is about responding and recovering, not only preventing." },
+  { q: "In the phishing attack, what was the weakest point in the network?", a: ["The firewall", "The database", "A person"], c: 2, why: "The firewall did its job. The attacker went around it by tricking a human." },
+  { q: "Why does network segmentation limit damage?", a: ["It encrypts all files", "It stops one infected device from reaching everything else", "It blocks all email"], c: 1, why: "Like fire doors in a building: a problem in one zone stays in that zone." },
+];
+
+/* ---------- map ---------- */
+const SVGNS = "http://www.w3.org/2000/svg";
+const svg = document.getElementById("map");
+const el = (tag, attrs = {}, text) => { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+const linkKey = (a, b) => [a, b].sort().join("|");
+const linkEls = {}, nodeEls = {};
+
+ZONES.forEach(z => {
+  svg.append(el("rect", { class: "zone", x: z.x, y: 285, width: z.w, height: 205, rx: 12 }));
+  svg.append(el("text", { class: "zone-label", x: z.x + 12, y: 305 }, z.label));
+});
+[...LINKS, ["attacker", "phone", true]].forEach(([a, b, rogue]) => {
+  const l = el("line", { class: "link" + (rogue ? " rogue" : ""), x1: NODES[a].x, y1: NODES[a].y, x2: NODES[b].x, y2: NODES[b].y });
+  linkEls[linkKey(a, b)] = l; svg.append(l);
+});
+for (const id in NODES) {
+  const n = NODES[id];
+  const g = el("g", { class: "node", transform: `translate(${n.x},${n.y})`, "data-id": id, tabindex: 0, role: "button", "aria-label": n.label });
+  g.append(el("circle", { r: 26 }), el("text", { class: "icon" }, n.icon), el("text", { class: "label", y: 44 }, n.label), el("text", { class: "badge", x: 24, y: -22 }));
+  g.addEventListener("click", () => selectNode(id));
+  g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectNode(id); } });
+  nodeEls[id] = g; svg.append(g);
+}
+const packet = el("circle", { id: "packet", r: 9 }); packet.style.display = "none"; svg.append(packet);
+
+function mark(id, cls, badge) { const g = nodeEls[id]; g.classList.remove("bad", "safe"); if (cls) g.classList.add(cls); g.querySelector(".badge").textContent = badge || ""; }
+function clearMap() {
+  for (const id in nodeEls) { mark(id); nodeEls[id].classList.remove("sel"); }
+  for (const k in linkEls) linkEls[k].classList.remove("hot", "show");
+  packet.style.display = "none";
+}
+
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function animate(path) {
+  return new Promise(done => {
+    for (const k in linkEls) linkEls[k].classList.remove("hot");
+    if (path.length < 2) return done();
+    for (let i = 0; i < path.length - 1; i++) linkEls[linkKey(path[i], path[i + 1])]?.classList.add("hot");
+    const pts = path.map(id => NODES[id]);
+    const place = (x, y) => { packet.setAttribute("cx", x); packet.setAttribute("cy", y); };
+    packet.style.display = "";
+    if (reduceMotion) { const p = pts[pts.length - 1]; place(p.x, p.y); return done(); }
+    const seg = 420, total = seg * (pts.length - 1); let t0 = null;
+    function frame(t) {
+      if (t0 === null) t0 = t;
+      const e = Math.min(t - t0, total), k = Math.min(Math.floor(e / seg), pts.length - 2), u = (e - k * seg) / seg;
+      place(pts[k].x + (pts[k + 1].x - pts[k].x) * u, pts[k].y + (pts[k + 1].y - pts[k].y) * u);
+      if (e < total) requestAnimationFrame(frame); else done();
+    }
+    requestAnimationFrame(frame);
+  });
+}
+
+/* ---------- state ---------- */
+const $ = id => document.getElementById(id);
+let mode = "explore", attackId = "phishing", stepIdx = 0, finished = false, busy = false, runToken = 0;
+const defenses = new Set();
+const activeDefs = () => mode === "defend" ? defenses : new Set();
+
+function selectNode(id) {
+  if (mode !== "explore") return;
+  for (const k in nodeEls) nodeEls[k].classList.toggle("sel", k === id);
+  $("info-title").textContent = NODES[id].icon + " " + NODES[id].label;
+  $("info-text").textContent = NODES[id].info;
+  $("info-risk").textContent = "What could go wrong: " + NODES[id].risk;
+}
+
+function logLine(cls, title, text) {
+  const li = document.createElement("li"); li.className = cls;
+  const b = document.createElement("b"); b.textContent = title;
+  li.append(b, text); $("log").append(li); li.scrollIntoView({ block: "nearest" });
+}
+
+function resetRun() {
+  runToken++; busy = false; stepIdx = 0; finished = false;
+  clearMap(); $("log").textContent = "";
+  const a = ATTACKS[attackId];
+  if (a.rogue) linkEls[linkKey("attacker", "phone")].classList.add("show");
+  $("atk-name").textContent = a.name; $("atk-cia").textContent = "Targets: " + a.cia;
+  $("next").disabled = false; $("next").textContent = "Start attack ▶";
+  document.querySelectorAll("#attack-chips button").forEach(b => b.setAttribute("aria-pressed", b.dataset.id === attackId));
+}
+
+async function nextStep() {
+  if (busy || finished) return;
+  const a = ATTACKS[attackId], s = a.steps[stepIdx], defs = activeDefs(), token = runToken;
+  const blocked = s.block && defs.has(s.block.by);
+  let path = s.path;
+  if (blocked && path.includes(s.block.at)) path = path.slice(0, path.indexOf(s.block.at) + 1);
+  busy = true; $("next").disabled = true;
+  await animate(path);
+  if (token !== runToken) return;           // user reset or switched while animating
+  busy = false;
+  const label = `Step ${stepIdx + 1}: ${s.title}`;
+  if (blocked) {
+    mark(s.block.at, "safe", "🛡️");
+    logLine("warn", label, s.text);
+    logLine("good", "🛡️ Blocked by " + DEFENSES[s.block.by], s.block.text);
+    finished = true;
+  } else {
+    (s.hit || []).forEach(id => mark(id, "bad", "⚠️"));
+    logLine("bad", label, s.text);
+    stepIdx++;
+    if (stepIdx === a.steps.length) {
+      finished = true;
+      if (a.recover && defs.has(a.recover.by)) {
+        a.recover.heal.forEach(id => mark(id, "safe", "♻️"));
+        logLine("good", "♻️ Recovered with " + DEFENSES[a.recover.by], a.recover.text);
+      } else {
+        logLine("bad", "❌ Attack succeeded", mode === "defend" ? "Your defenses didn't cover this one. Change them and try again." : "Go to the Defend tab to see how this could have been stopped.");
+      }
+    }
+  }
+  $("next").disabled = finished; $("next").textContent = finished ? "Finished" : "Next step ▶";
+}
+
+function outcome(a, defs) {
+  for (let i = 0; i < a.steps.length; i++) { const b = a.steps[i].block; if (b && defs.has(b.by)) return ["good", `✅ Stopped at step ${i + 1}`, "by " + DEFENSES[b.by]]; }
+  if (a.recover && defs.has(a.recover.by)) return ["warn", "♻️ Hit, but recovered", "thanks to " + DEFENSES[a.recover.by]];
+  return ["bad", "❌ Succeeded", "nothing in your budget stopped it"];
+}
+function testAll() {
+  runToken++; busy = false; finished = true; clearMap(); $("log").textContent = "";
+  $("next").disabled = true; $("atk-name").textContent = "All attacks vs. your defenses"; $("atk-cia").textContent = defenses.size + " defenses on";
+  let ok = 0;
+  for (const id in ATTACKS) { const [cls, t, d] = outcome(ATTACKS[id], defenses); if (cls !== "bad") ok++; logLine(cls, ATTACKS[id].name + " — " + t, d); }
+  logLine(ok === 5 ? "good" : "warn", `Score: ${ok} of 5 handled`, ok === 5 ? "Nicely done. Is there more than one combination that works?" : "Hint: some defenses stop more than one attack.");
+}
+
+/* ---------- panel wiring ---------- */
+for (const id in ATTACKS) {
+  const b = document.createElement("button"); b.textContent = ATTACKS[id].name; b.dataset.id = id;
+  b.onclick = () => { attackId = id; resetRun(); };
+  $("attack-chips").append(b);
+}
+for (const id in DEFENSES) {
+  const l = document.createElement("label"), c = document.createElement("input");
+  c.type = "checkbox";
+  c.onchange = () => {
+    if (c.checked && defenses.size >= 4) { c.checked = false; $("budget").textContent = "4 (that's the whole budget!)"; return; }
+    c.checked ? defenses.add(id) : defenses.delete(id);
+    $("budget").textContent = defenses.size; resetRun();
+  };
+  l.append(c, " " + DEFENSES[id]); $("defenses").append(l);
+}
+$("next").onclick = nextStep; $("reset").onclick = resetRun; $("testall").onclick = testAll;
+
+QUIZ.forEach((item, n) => {
+  const d = document.createElement("div"); d.className = "q";
+  const p = document.createElement("p"); p.innerHTML = "<strong>" + (n + 1) + ".</strong> "; p.append(item.q);
+  const fb = document.createElement("div"); fb.className = "fb"; fb.setAttribute("aria-live", "polite");
+  d.append(p);
+  item.a.forEach((txt, i) => {
+    const b = document.createElement("button"); b.className = "btn"; b.textContent = txt;
+    b.onclick = () => { const right = i === item.c; b.classList.add(right ? "right" : "wrong"); fb.textContent = right ? "Correct. " + item.why : "Not quite — try another."; };
+    d.append(b);
+  });
+  d.append(fb); $("quiz").append(d);
+});
+
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === m));
+  $("p-explore").hidden = m !== "explore"; $("p-sim").hidden = m !== "attack" && m !== "defend"; $("p-check").hidden = m !== "check";
+  $("defenses").hidden = $("testall").hidden = m !== "defend";
+  for (const id in nodeEls) nodeEls[id].classList.toggle("clickable", m === "explore");
+  $("sim-title").textContent = m === "defend" ? "Defend the campus" : "Pick an attack";
+  $("sim-intro").textContent = m === "defend"
+    ? "You can afford 4 defenses. Switch them on, then replay an attack — or test all five at once."
+    : "No defenses are switched on here. Step through to see how each attack unfolds.";
+  runToken++; busy = false; clearMap();
+  if (m === "attack" || m === "defend") resetRun();
+}
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => setMode(b.dataset.tab));
+setMode("explore");
+</script>
+</body>
+</html>

@@ -40,6 +40,13 @@ browser), **Run** (open in Google Colab to execute and edit), and
 
 : The twelve course notebooks, with links to read, run, or download each one.
 
+## Interactive activities
+
+- [Campus Network: Attacks and Defenses](v2/notebooks/campus_network_security.html){target="_blank"} —
+  explore a simplified college network, step through five common
+  attacks, and choose defenses to stop them. A first look at
+  cybersecurity; pairs with Notebook 11.
+
 ## Case studies
 
 Short, discussion-ready pieces on the history, ethics, and unresolved
