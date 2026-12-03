@@ -153,12 +153,13 @@
         <legend>Defenses — budget: <span id="budget">0</span> of <span id="budget-max"></span></legend>
       </fieldset>
       <div class="row">
+        <button class="btn" id="back" disabled>◀ Back</button>
         <button class="btn primary" id="next">Start ▶</button>
         <button class="btn" id="replay" disabled>↻ Replay step</button>
         <button class="btn" id="reset">Reset</button>
         <button class="btn" id="testall" hidden></button>
       </div>
-      <p><strong id="sc-name"></strong> <span class="tag" id="sc-tag"></span></p>
+      <p><strong id="sc-name"></strong> <span class="tag" id="sc-tag"></span> <span class="muted" id="progress"></span></p>
       <ol class="log" id="log" aria-live="polite"></ol>
     </section>
 
@@ -351,7 +352,8 @@ for (const id in NODES) {
 }
 const pktLayer = el("g", { "aria-hidden": "true" }); pktLayer.style.pointerEvents = "none"; svg.append(pktLayer);
 
-function mark(id, cls, badge) { const g = nodeEls[id]; g.classList.remove("bad", "safe"); if (cls) g.classList.add(cls); g.querySelector(".badge").textContent = badge || ""; }
+let marks = {};   // current state of every device, so a step can be restored when going back
+function mark(id, cls, badge) { marks[id] = [cls, badge]; const g = nodeEls[id]; g.classList.remove("bad", "safe"); if (cls) g.classList.add(cls); g.querySelector(".badge").textContent = badge || ""; }
 let animId = 0;
 function clearPackets() { animId++; pktLayer.textContent = ""; for (const k in linkEls) linkEls[k].classList.remove("hot", "bad"); }
 function clearMap() {
@@ -409,7 +411,7 @@ function animate(path, pk = {}) {
 
 /* ---------- state ---------- */
 const $ = id => document.getElementById(id);
-let mode = "explore", tripId = "grades", attackId = "phishing", stepIdx = 0, finished = false, busy = false, runToken = 0, last = null;
+let mode = "explore", tripId = "grades", attackId = "phishing", stepIdx = 0, finished = false, busy = false, runToken = 0;
 const defenses = new Set();
 const activeDefs = () => mode === "defend" ? defenses : new Set();
 const isTraffic = () => mode === "traffic";
@@ -477,6 +479,32 @@ function tlsWidget(on) {
 }
 const WIDGETS = { db: blocked => dbWidget(sqliQueries(blocked), 1, "The grades table"), tls: blocked => tlsWidget(blocked) };
 
+/* Steps are shown one at a time. Each finished step is kept as a card so Back can return to it. */
+let cards = [], view = -1, pending = [];
+function updateButtons() {
+  const atEnd = view === cards.length - 1, c = cards[view];
+  $("back").disabled = view <= 0;
+  $("next").disabled = atEnd && finished;
+  $("next").textContent = !cards.length ? "Start ▶" : atEnd && finished ? "Finished" : "Next step ▶";
+  $("replay").disabled = !(c && c.anim);
+  $("progress").textContent = c && c.total ? `Step ${view + 1} of ${c.total}` : "";
+}
+function showCard(i) {
+  view = i; const c = cards[i];
+  $("log").replaceChildren(...c.items);
+  for (const id in nodeEls) mark(id, ...(c.marks[id] || []));
+  updateButtons();
+}
+async function play(c) {                    // run a card's animation; false if the run was reset meanwhile
+  if (!c.anim) { clearPackets(); return true; }
+  const token = runToken; busy = true;
+  await animate(c.anim.path, c.anim.pk);
+  if (token !== runToken) return false;
+  busy = false; return true;
+}
+async function back() { if (busy || view <= 0) return; showCard(view - 1); await play(cards[view]); }
+async function replay() { if (busy || !cards[view]) return; await play(cards[view]); }
+
 function logLine(cls, title, text, opt = {}) {
   const li = document.createElement("li"); li.className = cls;
   const b = document.createElement("b"); b.textContent = title;
@@ -494,7 +522,7 @@ function logLine(cls, title, text, opt = {}) {
     d.append(s, dl); li.append(d);
   }
   if (opt.widget) li.append(opt.widget);
-  $("log").append(li); li.scrollIntoView({ block: "nearest" });
+  pending.push(li);
 }
 
 function renderChips() {
@@ -508,28 +536,29 @@ function renderChips() {
 }
 
 function resetRun() {
-  runToken++; busy = false; stepIdx = 0; finished = false; last = null;
+  runToken++; busy = false; stepIdx = 0; finished = false; cards = []; view = -1;
   clearMap(); $("log").textContent = "";
   const sc = scenario();
   if (sc.rogue) linkEls[linkKey("attacker", "phone")].classList.add("show");
   $("sc-name").textContent = sc.name; $("sc-tag").textContent = isTraffic() ? sc.tag : "Targets: " + sc.cia;
-  $("next").disabled = false; $("next").textContent = "Start ▶"; $("replay").disabled = true;
+  updateButtons();
 }
 
 async function nextStep() {
-  if (busy || finished) return;
-  const sc = scenario(), s = sc.steps[stepIdx], defs = activeDefs(), token = runToken, traffic = isTraffic();
+  if (busy) return;
+  if (view < cards.length - 1) { showCard(view + 1); await play(cards[view]); return; }   // revisiting a step already seen
+  if (finished) return;
+  const sc = scenario(), s = sc.steps[stepIdx], defs = activeDefs(), traffic = isTraffic();
   const blocked = s.block && defs.has(s.block.by);
   let path = s.path;
   if (blocked && path.includes(s.block.at)) path = path.slice(0, path.indexOf(s.block.at) + 1);
   const pk = { kind: traffic ? "ok" : "bad", ...s.pk };
   const also = blocked ? s.block.also : s.also;
   if (also) pk.also = also;
-  last = { path, pk };
-  busy = true; $("next").disabled = true; $("replay").disabled = true;
-  await animate(path, pk);
-  if (token !== runToken) return;           // user reset or switched while animating
-  busy = false;
+  const card = { anim: path.length > 1 ? { path, pk } : null, total: sc.steps.length };
+  $("next").disabled = $("back").disabled = $("replay").disabled = true;
+  if (!(await play(card))) return;          // user reset or switched while animating
+  pending = [];
   const label = `Step ${stepIdx + 1}: ${s.title}`, opt = { ch: s.ch || (traffic ? 10 : 11), peek: s.peek, widget: s.widget && WIDGETS[s.widget](blocked) };
   if (blocked) {
     mark(s.block.at, "safe", "🛡️");
@@ -551,15 +580,8 @@ async function nextStep() {
       }
     }
   }
-  $("next").disabled = finished; $("next").textContent = finished ? "Finished" : "Next step ▶";
-  $("replay").disabled = path.length < 2;
-}
-
-async function replay() {
-  if (busy || !last) return;
-  const token = runToken; busy = true;
-  await animate(last.path, last.pk);
-  if (token === runToken) busy = false;
+  card.items = pending; card.marks = { ...marks };
+  cards.push(card); showCard(cards.length - 1);
 }
 
 function outcome(a, defs) {
@@ -568,12 +590,12 @@ function outcome(a, defs) {
   return ["bad", "❌ Succeeded", "nothing in your budget stopped it"];
 }
 function testAll() {
-  runToken++; busy = false; finished = true; last = null; clearMap(); $("log").textContent = "";
-  $("next").disabled = true; $("replay").disabled = true;
+  runToken++; busy = false; finished = true; clearMap(); pending = [];
   $("sc-name").textContent = "All attacks vs. your defenses"; $("sc-tag").textContent = defenses.size + " defenses on";
   let ok = 0;
   for (const id in ATTACKS) { const [cls, t, d] = outcome(ATTACKS[id], defenses); if (cls !== "bad") ok++; logLine(cls, ATTACKS[id].name + " — " + t, d); }
   logLine(ok === ATTACK_COUNT ? "good" : "warn", `Score: ${ok} of ${ATTACK_COUNT} handled`, ok === ATTACK_COUNT ? "Nicely done. Is there more than one combination that works?" : "Hint: some defenses stop more than one attack.");
+  cards = [{ items: pending, marks: { ...marks }, anim: null }]; showCard(0);
 }
 
 /* ---------- panel wiring ---------- */
@@ -589,7 +611,7 @@ for (const id in DEFENSES) {
   };
   l.append(c, " " + DEFENSES[id]); $("defenses").append(l);
 }
-$("next").onclick = nextStep; $("replay").onclick = replay; $("reset").onclick = resetRun; $("testall").onclick = testAll;
+$("back").onclick = back; $("next").onclick = nextStep; $("replay").onclick = replay; $("reset").onclick = resetRun; $("testall").onclick = testAll;
 
 QUIZ.forEach((item, n) => {
   const d = document.createElement("div"); d.className = "q";
